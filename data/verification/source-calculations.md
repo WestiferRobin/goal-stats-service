@@ -1,4 +1,6 @@
-# Task 2 independent source calculations
+# Independent source calculations
+
+> Dated historical evidence, retained in place. These observations concern the pinned source and original review; they do not attest current live database contents or deployment. See [verification index](README.md).
 
 Verified 2026-11-13 against `member/wes` at
 `27df1e5ab55fa3223a3b9509e6578a94bf0152ad`.
@@ -27,7 +29,7 @@ Japan's six 2011 contributions are 2-1 New Zealand, 4-0 Mexico, 0-2 England,
 0-4 Brazil, 0-1 Jamaica, 3-6 France. These are all oriented to the queried team.
 USA's 1999 final is a draw in the recorded-score contract; Germany's 2003 final
 is a win including the extra-time goal. External corroboration for those finals
-is in the [comparison ledger](task2-historical-comparisons.md).
+is in the [comparison ledger](historical-comparisons.md).
 
 ## Reproduce and check every evidence row
 

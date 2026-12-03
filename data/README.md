@@ -4,7 +4,7 @@ Local runtime/tooling images package approved manifests and verification evidenc
 the pinned CSV is included in Git for local seeding, while `data/raw/` remains excluded
 from Docker build contexts. The production image separately downloads and
 checksum-verifies the pinned `results.csv` into `/app/data/bootstrap/` for explicit
-production bootstrap. See [Render deployment](../docs/service/render.md). Prototype
+production bootstrap. See [Render deployment](../docs/deployment.md). Prototype
 CSVs and their importer remain retired; reference mathematics uses explicit inputs.
 
 ## Selected historical source
@@ -156,9 +156,8 @@ commit-acknowledgment failures, verify connectivity and rerun a dry-run: idempot
 comparison safely reveals any already-committed records. Do not delete tables or
 reset the database to recover an import.
 
-See [local and cloud procedures](../docs/service/football.md#historical-import-operations)
+See [local and cloud procedures](../docs/database.md#historical-import-operations)
 for exact commands, TLS requirements and acceptance steps.
-
 
 ## Approved runtime dataset IDs
 
@@ -176,7 +175,7 @@ All use the same pinned full CSV. Historical `--directory` must be explicitly
 provided and contain `results.csv`; prototype files are never a fallback. Each
 edition has one atomic transaction. The pinned source covers all nine editions,
 but enabling these IDs does not import them. The
-[2026-10-08 local acceptance](../docs/service/historical-catalog.md#historical-2023-acceptance) observed only the
+[2026-10-08 local acceptance](verification/README.md#historical-catalog-acceptance) observed only the
 2023 edition (32 teams, one competition, 64 matches). Current database contents
 were not inspected during this review and may differ by environment and import
 history; neither a 2023-only nor a nine-edition current database is asserted.
@@ -184,12 +183,4 @@ Historical imports do not populate prediction ratings or modify prototype tables
 
 ## Explicit historical seeding
 
-`make seed DATASET=womens-world-cup DRY=true` previews all nine editions.
-Use `DRY=false` to write, or select an individual ID such as `womens-world-cup-2023`.
-Omitted `DRY` means `false`; empty/other values and legacy `DRY_RUN` are rejected.
-Contracts remain in `data/womens-world-cup/`, with pinned source in `data/raw/`.
-The command requires prepared infrastructure and schema; it never starts services,
-migrates or selects prototype data. Each edition commits separately, so earlier
-commits survive later failure and unchanged imports can be safely retried. Dry-run
-team estimates are edition-local, not additive. Startup imports nothing.
-See [seed prerequisites, safeguards and reporting](../docs/interface/make.md#explicit-historical-seeding) for the full contract.
+Follow the canonical [seed prerequisites, dry-run/write policy and preservation procedure](../docs/database.md#historical-imports). Source import is explicit and separate from test fixtures; default startup does not seed. Historical execution notes below retain their original scope.

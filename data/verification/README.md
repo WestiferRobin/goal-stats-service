@@ -1,10 +1,10 @@
 # Historical verification evidence
 
-The canonical Phase 2 review is [Task 2 acceptance](../../docs/service/historical-catalog.md#task-2-acceptance)
+The canonical Phase 2 review is [Task 2 acceptance](README.md#historical-catalog-acceptance)
 (2026-11-13): nine-edition source verification, bounded authoritative comparisons,
 accepted current statistics definitions and explicit validation limitations. Supporting evidence:
-[fixture comparisons and discrepancy ledger](task2-historical-comparisons.md) and
-[independent calculations](task2-calculations.md). These supplement, and do not
+[fixture comparisons and discrepancy ledger](historical-comparisons.md) and
+[independent calculations](source-calculations.md). These supplement, and do not
 replace, the original regression artifact below.
 
 [womens-world-cup-coverage.json](womens-world-cup-coverage.json) records verification
@@ -31,7 +31,7 @@ and validates participants, goals, ordering and identity policy. The existing 20
 manifest and source-record-key algorithm remain unchanged.
 
 The pinned source covers nine editions; runtime support does not mean they have
-been imported. The [2026-10-08 local acceptance](../../docs/service/historical-catalog.md#historical-2023-acceptance)
+been imported. The [2026-10-08 local acceptance](README.md#historical-catalog-acceptance)
 observed a 2023-only catalog: 32 teams, one competition and 64 matches. That is a
 historical observation, not a statement of current database contents. Current
 database state was not inspected during this review; environments may contain
@@ -103,4 +103,53 @@ The command requires prepared infrastructure and schema; it never starts service
 migrates or selects prototype data. Each edition commits separately, so earlier
 commits survive later failure and unchanged imports can be safely retried. Dry-run
 team estimates are edition-local, not additive. Startup imports nothing.
-See [seed prerequisites, safeguards and reporting](../../docs/interface/make.md#explicit-historical-seeding) for the full contract.
+See [seed prerequisites, safeguards and reporting](../../docs/database.md#historical-imports) for the full contract.
+
+## Verification receipts
+
+These dated observations are retained independently of current runtime instructions.
+Full original reports, exact inventories, limitations and uncommitted additions are
+preserved in the separate `goalstats-handoff-evidence-2026-12-03/documentation-before-consolidation.zip` handoff bundle.
+
+- Historical import acceptance, October 8, 2026: 64 selected matches, 32 teams and one competition; repeated import reported 64 unchanged matches. Preserved SQL digest: `fb1d44d3c2278cf02c2ef27a976e9bc8`. The then-current suite recorded 453 tests in 25.36 seconds. This predates the current architecture.
+- October 11, 2026: source-inclusive focused acceptance recorded 546 tests; the standard suite recorded 861 tests. OpenAPI preservation digest: `3d01a9d6b8d1730ed7661b306ab516991209b5de5d1d1877dd5217a17e38b22b`. Persistent row digests were unchanged; this was not a new persistent import.
+- October 12, 2026: seed dispatch recorded 105 host checks; the standard suite recorded 903 tests and eight container-skipped GNU Make cases that passed separately on the host. Reimports, conflicts, wrong targets, stale schemas and per-edition preservation were covered.
+- October 14, 2026: the coverage baseline was 87.942029% combined statement/branch coverage. Subsequent coverage additions passed the unchanged 95% gate. [Baseline gaps](coverage-gap-baseline.csv), [results](coverage-gap-results.csv) and [added cases](coverage-additions.csv) preserve module-level evidence; coverage is not a proof of correctness.
+- October 15, 2026: the source-inclusive host certification recorded 1,143 tests (813 unit, 330 integration), zero skips/deselections; standard testing recorded 1,142 tests and one intentional pinned-source deselection. Both passed static checks and cleanup. Earlier 1,107-test host-run receipts excluded the pinned-source case and must not be described as source-inclusive certification.
+- Retirement verification retained 345 focused checks, 974 full-suite passes and eight host-only Make checks during preparation; backend removal recorded 135 focused checks, nine migration checks and 885 full-suite passes. These counts describe earlier code. [The original baseline](item-action-retirement-baseline.json) retains historical paths and identities; current migration refusal behavior belongs in [database](../../docs/database.md#migration-preservation).
+- November 13, 2026: architecture acceptance at runtime commit `d8d7452138431570cece9c1d8cdafa338d41cb0b` recorded 16 then-current application operations, 1,636 tests and one deselection in 295.38 seconds. There are now 17 operations. Warm local median read observations were approximately 0.82ms for teams, 0.61ms for competitions and 2.76ms for a 50-match page; these were not production load benchmarks.
+
+### Team enrichment
+
+November 15, 2026: 96 ranking releases, 16,525 observations and 44 catalog mappings
+were reported. Forty-three teams had all three experimental ratings; Equatorial Guinea
+remained insufficiently evidenced. Repeat application inserted no observations or ratings.
+The backend recorded 1,655 passes/one deselection; frontend unit checks recorded 307 passes,
+with 15 normalized and nine Home/Demo browser checks. Original catalog/saved row hashes
+were unchanged. These are historical observations, not current database contents.
+
+[Team CSV](teams-enrichment-2026-11-15.csv) and [provenance/results JSON](teams-enrichment-2026-11-15.json)
+preserve detailed evidence. Held-out mean joint Poisson NLL (global / opponent-adjusted /
+Form diagnostic) was 3.539238 / 3.159408 / 3.213133 for 338 matches ending June 10, 2025,
+and 4.135178 / 3.306850 / 3.327796 for 360 ending June 10, 2026. Form did not improve either
+holdout. Ratings remain dated, experimental, without calibrated uncertainty or general
+accuracy guarantees; FIFA source-use permission is not established by acquisition.
+
+### Historical catalog acceptance
+
+The project owner accepted the implemented statistical definitions and bounded validation scope.
+This is not individual contributor or instructor sign-off, independent verification of every fixture,
+or production certification. Recorded final scores include extra time and exclude shootout kicks;
+ties remain draws, appearances count matching editions and date bounds are inclusive.
+Empty selections do not establish nonparticipation or prediction-ready historical ratings.
+
+The [independent calculations](source-calculations.md) retain seven examples and 126 contribution
+rows. USA's all-edition example is 54 matches, 41 wins, nine draws, four losses, 142 goals for,
+39 against, 103 goal difference and nine appearances. These are source calculations, not live totals.
+The [comparison ledger](historical-comparisons.md) corroborates ten fixtures, not all 348.
+Separate publications do not prove independent data lineage. D02 (Solna/Stockholm) and D10
+(missing original comparison ledger) remain unresolved and outside accepted venue/all-fixture claims.
+
+The November 13, 2026 source review recorded 266 focused passes in 0.36 seconds and reproduction
+of all seven totals/126 contributions. It did not run PostgreSQL or a fresh complete regression;
+the separately cited 1,607-pass/one-deselection CI result was prior evidence.
