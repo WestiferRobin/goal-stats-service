@@ -1,4 +1,4 @@
-# Deploy GoalStats to Render
+# Backend deployment
 
 Local Make commands and Compose remain unchanged. Production uses injected environment
 variables, external PostgreSQL/Redis, and Gunicorn; it never reads `.env.local`.
@@ -13,6 +13,10 @@ index/response hashes are verified during the production build and every bootstr
 No FIFA acquisition runs during build or startup; private `.host-sessions` files
 remain outside the build context. Bootstrap calculates the existing O/D/F model
 from the packaged historical CSV at the frozen 2026-06-10 cutoff.
+
+## Local Docker execution
+
+From the backend root, run `make setup` then `make deploy` with Docker running and private local configuration prepared. Deploy builds the application, starts owned PostgreSQL/Redis, applies migrations and starts Docker Flask. It does not deploy to Render or seed historical data. Stop host Flask before switching modes. `make stop` preserves the database volume. See [development](development.md) and [database imports](database.md#historical-imports).
 
 ## Render settings
 
@@ -33,7 +37,7 @@ from the packaged historical CSV at the frozen 2026-06-10 cutoff.
 | Compute | Free for initial preview; paid compute for sustained availability |
 
 The bootstrap procedure below works on Free without shell access or one-off jobs.
-Free has 512 MB RAM and idle spin-down/cold starts;
+Verify current plan memory, idle behavior and availability limits before release;
 production workload capacity has not been certified. References:
 [Docker](https://render.com/docs/docker), [deploys](https://render.com/docs/deploys),
 [Free limitations](https://render.com/docs/free).
@@ -108,7 +112,7 @@ and start the matching application after success. The default command only serve
 `--migrate` and `--bootstrap --confirm-production` migrate before Gunicorn starts.
 The additive DDL/index can block reads or writes, and the 3-second statement
 timeout can abort it. No zero-downtime guarantee is made. Downgrade refuses populated
-users or ownership. See the [ownership plan](architecture.md#ownership-and-migration-acceptance).
+users or ownership. See the [ownership plan](database.md#migration-preservation).
 This schema change leaves service-token checks and shared-record visibility unchanged.
 
 ### Automatic production bootstrap (Free or paid)
@@ -161,7 +165,7 @@ the detailed historical verification runs at each bootstrap, not on every health
 
 Without startup arguments the image only serves; `--migrate` remains available for
 explicit migration-only startup. Local Make/Compose commands never use bootstrap.
-Free PostgreSQL expires after 30 days; use a durable database plan for retained data.
+Verify the selected database plan’s retention/expiration policy; use a durable plan for retained data.
 
 ## Bootstrap failure diagnostics
 
@@ -251,3 +255,50 @@ After the approved changes are pushed and Render builds the selected commit:
 
 Local tests/builds do not verify Render networking, provider credentials/TLS, or frontend
 integration. Record the deployed commit and actual results before declaring it operational.
+
+## Planned account release boundary
+
+Current SERVICE_API_TOKEN authenticates the calling application, not an end user.
+No user authentication or ownership enforcement is active. Coordinate the future
+Next-origin cookie policy, trusted origins/CSRF, session transport/storage, expiry,
+revocation, abuse protection and legacy-record handling before private accounts are
+released. Do not introduce unapproved environment names or treat proposals as settings.
+
+Migrations, backend ownership checks and frontend session behavior must be released
+together or under an explicitly reviewed compatibility plan; an old anonymous write
+path must not remain available during private-account cutover. Rehearse preservation
+and rollback guards on disposable infrastructure. Final release validation follows
+implementation; these instructions are not a claim of current Render/Vercel readiness.
+See [Gold Team guide](development.md#gold-team-implementation-guide) and [TODO](TODO.md).
+
+## Explicit PostgreSQL TLS and import targets
+
+Factory/CLI/Alembic execution reads an explicit `DATABASE_URL`; it never falls back
+to `.env.local`. Direct `python src/main.py` remains the separate local-development
+entry point. Cloud jobs must inject credentials via deployment secrets and set
+`FLASK_SKIP_DOTENV=1` when using the Flask executable.
+
+The shared URL validator allows only `sslmode`, `sslrootcert`, `sslcert`, and `sslkey`
+query parameters. Supported explicit modes are `disable`, `require`, `verify-ca`,
+and `verify-full`. Verification modes require an explicit CA; certificate paths must
+be absolute POSIX paths for the application container, except `sslrootcert=system`
+with `verify-full`. Client certificate and key must be supplied together. Actual file
+availability and certificate validity are enforced by libpq at connection time.
+Unknown/duplicate parameters, relative paths, host/service overrides and implicit
+TLS fallback modes (`allow`/`prefer`) are rejected. Local URLs without TLS query parameters
+retain their existing behavior; explicitly requested TLS disables GSS preference so TLS is actually used.
+
+Cloud imports require `verify-full`, which verifies both the certificate chain and
+hostname, plus `--confirm-production` and exact expected host/database flags.
+This follows [PostgreSQL's TLS guidance](https://www.postgresql.org/docs/current/libpq-ssl.html).
+These safeguards are independent of `APP_ENV`, and apply to dry-runs too. SQLAlchemy
+hides parameters and CLI errors suppress raw connection/driver messages. Migrations
+and imports share `DatabaseSettings` and the same engine construction. The importer
+checks schema readiness but never migrates automatically.
+
+See [historical import operations](database.md#historical-import-operations) for local
+and cloud one-off commands. No production credentials belong in the repository.
+
+Legacy configuration conversion and host-session discovery are retired. Old secret-file
+names remain ignored by Git; they do not authorize a runtime target. `APP_ENV=dev` remains
+an explicitly injected application label for compatibility, with no separate DEV lifecycle.

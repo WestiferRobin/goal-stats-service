@@ -1,39 +1,17 @@
 # Backend documentation
 
-Begin with the repository [README](../README.md). Ordinary contributors need only
-`make setup`, `make infra`, `make run`, `make deploy`, `make seed`, `make test`, `make stop`, and `make help`.
+Start with the [project README](../README.md) for features and first-run commands.
 
-`make run` uses host Flask; `make deploy` uses Docker Flask. Both use Docker
-PostgreSQL/Redis and the same development database. Setup prepares Python 3.12 `.venv`.
+| Purpose | Guide |
+| --- | --- |
+| Layers, ownership and design decisions | [Architecture](architecture.md) |
+| Setup, configuration and contribution | [Development](development.md) |
+| Local Docker and hosted operation | [Deployment](deployment.md) |
+| Test commands, isolation and evidence limits | [Testing](testing.md) |
+| Remaining implementation and validation | [TODO](TODO.md) |
+| Schema, relationships, migrations and imports | [Database](database.md) |
+| HTTP contracts and prediction/evaluation semantics | [API](api.md) |
 
-- [Architecture](service/architecture.md): request flow through the monolith.
-- [Football API and data](service/football.md): routes, predictions, and CSVs.
-- [Environment](service/environment.md): the `.env.local` contract.
-- [Development internals](service/development.md): host development and lifecycle ownership.
-- [Testing](testing/overview.md): isolation and ownership guarantees.
+The single [Gold Team guide](development.md#gold-team-implementation-guide) covers planned authentication. Policies remain unresolved until agreed. [Source provenance](../data/README.md), [verification evidence](../data/verification/README.md), and versioned evaluation/research packages remain beside their data. Checksum-pinned package documentation is historical evidence and must not be rewritten for navigation cleanup.
 
-Maintainer-only references:
-
-- [Workflow verification](testing/certification.md).
-- [Standalone SQL](../sql/README.md).
-
-Install Python 3.12, Docker/Compose, and GNU Make. PostgreSQL/Redis installations
-on the host are unnecessary. Startup prepares the schema with Alembic; dataset
-imports require an explicit operation and never run automatically.
-
-The supported lifecycle entry points are `scripts/development/local.sh` and `scripts/testing/test.sh`.
-`make test` is the single automated verification command. Alembic migrations remain
-part of normal startup; historical dataset import remains an explicit operation.
-Dated backend certification and task acceptance reports are historical evidence.
-
-## Explicit historical seeding
-
-`make seed DATASET=womens-world-cup DRY=true` previews all nine editions.
-Use `DRY=false` to write, or select an individual ID such as `womens-world-cup-2023`.
-Omitted `DRY` means `false`; empty/other values and legacy `DRY_RUN` are rejected.
-Contracts remain in `data/womens-world-cup/`, with pinned source in `data/raw/`.
-The command requires prepared infrastructure and schema; it never starts services,
-migrates or selects prototype data. Each edition commits separately, so earlier
-commits survive later failure and unchanged imports can be safely retried. Dry-run
-team estimates are edition-local, not additive. Startup imports nothing.
-See [seed prerequisites, safeguards and reporting](interface/make.md#explicit-historical-seeding) for the full contract.
+Cross-repository links target the final `master` documentation paths and require publication of both repositories. Local files alone do not establish remote availability.
