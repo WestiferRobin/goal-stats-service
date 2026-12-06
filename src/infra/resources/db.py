@@ -19,6 +19,7 @@ from models.prediction import Prediction
 from models.scenario import Scenario
 from models.team import Team
 from models.user import User
+from models.user_session import UserSession
 from settings.base import ConfigurationError
 from settings.database import DatabaseSettings, ImportTarget
 
@@ -73,6 +74,7 @@ def is_ready(database: Database) -> bool:
                 Scenario,
                 Prediction,
                 User,
+                UserSession,
                 RankingRelease,
                 RatingRun,
             ):

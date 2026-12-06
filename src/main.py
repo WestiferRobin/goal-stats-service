@@ -44,8 +44,10 @@ from infra.repositories.match import MatchRepository
 from infra.repositories.prediction import PredictionRepository
 from infra.repositories.scenario import ScenarioRepository
 from infra.repositories.team import TeamRepository
+from infra.repositories.user import UserRepository
 from infra.resources.db import Database, is_ready
 from infra.resources.redis import RedisCache
+from routers.auth import create_auth_blueprint
 from routers.competition import create_competition_blueprint
 from routers.evaluation import create_evaluation_blueprint
 from routers.infra import create_health_blueprint
@@ -55,6 +57,7 @@ from routers.prediction import create_predictions_blueprint
 from routers.scenario import create_scenarios_blueprint
 from routers.team import create_team_blueprint
 from schemas.problem import ProblemDetailSchema
+from services.auth import AuthService
 from services.competition import CompetitionService
 from services.evaluation import EvaluationService
 from services.match import MatchService
@@ -107,6 +110,8 @@ def create_app(config: Settings | Mapping[str, str] | None = None) -> Flask:
     match_repo = MatchRepository(database)
     scenario_repo = ScenarioRepository(database)
     prediction_repo = PredictionRepository(database)
+    user_repo = UserRepository(database)
+    auth_service = AuthService(repo=user_repo)
     team_service = TeamService(repo=team_repo)
     competition_service = CompetitionService(repo=competition_repo, team_service=team_service)
     match_service = MatchService(repo=match_repo, team_service=team_service)
@@ -120,6 +125,12 @@ def create_app(config: Settings | Mapping[str, str] | None = None) -> Flask:
     if settings.redis.url is None:
         app.logger.warning("Redis is unconfigured; database fallback is available")
     app.register_api(create_health_blueprint(database, cache, settings.redis.cache_key_prefix))
+    app.register_api(
+        create_auth_blueprint(
+            auth_service,
+            secure_cookie=settings.core.app_env == Environment.PRODUCTION,
+        )
+    )
     app.register_api(create_team_blueprint(team_service))
     app.register_api(create_competition_blueprint(competition_service))
     app.register_api(create_match_blueprint(match_service))
