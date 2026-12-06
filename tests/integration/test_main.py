@@ -87,8 +87,6 @@ def test_empty_database_startup_never_imports(
         )
     finally:
         event.remove(import_database.engine, "before_cursor_execute", track)
-        for app in apps:
-            app.extensions["goalstats_cache"].close()
 
 
 @pytest.mark.parametrize(
@@ -115,7 +113,7 @@ def test_consistent_safe_problem_details(error_app, path, method, status, capsys
     # user-facing words such as "database" or "connection".
     assert not re.search(
         r"traceback \(most recent call last\)|\bpsycopg\b|"
-        r"postgres(?:ql)?(?:\+psycopg)?://|rediss?://",
+        r"postgres(?:ql)?(?:\+psycopg)?://",
         response.text,
         re.IGNORECASE,
     )
@@ -168,7 +166,7 @@ def error_app(app):
 PRIVATE_DETAILS = (
     "private_password internal_connection_failure psycopg.OperationalError "
     "postgresql://user:secret@database/private "
-    "postgresql+psycopg://user:secret@database/private redis://cache:6379/0 "
+    "postgresql+psycopg://user:secret@database/private "
     "Traceback (most recent call last):"
 )
 
@@ -230,7 +228,7 @@ def test_factory_instances_have_independent_resources(app_factory, explicit_conf
     assert first.logger is not second.logger
     assert first.logger.level != second.logger.level
     assert set(first.extensions) == set(second.extensions)
-    assert {"goalstats_settings", "goalstats_database", "goalstats_cache"} <= set(first.extensions)
+    assert {"goalstats_settings", "goalstats_database"} <= set(first.extensions)
     for key in first.extensions:
         assert first.extensions[key] is not second.extensions[key]
     for name in ("team", "competition", "match", "scenarios", "saved_predictions", "health"):

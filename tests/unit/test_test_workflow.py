@@ -12,9 +12,7 @@ import pytest
 
 CONFLICT_KEYS = {
     "DATABASE_URL",
-    "REDIS_URL",
     "TEST_DATABASE_URL",
-    "TEST_REDIS_URL",
     "TEST_SESSION_MANIFEST",
     "TEST_PINNED_SOURCE",
     "APP_ENV",
@@ -24,9 +22,7 @@ CONFLICT_KEYS = {
     "TEST_TOOLING_IMAGE",
     "TEST_SESSION",
     "POSTGRES_USER",
-    "REDIS_PASSWORD",
     "TEST_DATABASE_DISPOSABLE",
-    "TEST_REDIS_DISPOSABLE",
 }
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -187,8 +183,6 @@ def test_failure_cleans_only_owned_project(test_runner, failure):
     [
         "DATABASE_URL",
         "TEST_DATABASE_URL",
-        "REDIS_URL",
-        "TEST_REDIS_URL",
         "TEST_SESSION_MANIFEST",
         "POSTGRES_PASSWORD",
         "APP_ENV",
@@ -346,7 +340,6 @@ def test_prerequisite_failures_never_start_providers(test_runner, failure):
 @pytest.mark.parametrize(
     "key",
     [
-        "REDIS_PASSWORD",
         "POSTGRES_USER",
         "TEST_SESSION",
         "PYTEST_ADDOPTS",

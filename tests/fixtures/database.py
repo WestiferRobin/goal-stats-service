@@ -38,7 +38,6 @@ def postgres_config() -> dict[str, str]:
             for key, default in {
                 "OPENAPI_ENABLED": "true",
                 "LOG_LEVEL": "INFO",
-                "CACHE_TTL_SECONDS": "300",
             }.items()
         },
     }

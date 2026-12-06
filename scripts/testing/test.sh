@@ -14,9 +14,9 @@ fi
 unset PYTHONSTARTUP PYTHONPATH PYTHONHOME PYTHONUSERBASE PYTHONINSPECT PYTHONOPTIMIZE \
   PYTHONBREAKPOINT PYTHONWARNINGS PYTHONPYCACHEPREFIX PYTHONSAFEPATH
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
-for key in DATABASE_URL REDIS_URL TEST_DATABASE_URL TEST_REDIS_URL TEST_SESSION_MANIFEST \
-  TEST_PINNED_SOURCE APP_ENV POSTGRES_USER POSTGRES_PASSWORD REDIS_PASSWORD TEST_PROJECT TEST_SESSION \
-  TEST_DATABASE_DISPOSABLE TEST_REDIS_DISPOSABLE TEST_RUNNER_HOSTNAME TEST_TOOLING_IMAGE \
+for key in DATABASE_URL TEST_DATABASE_URL TEST_SESSION_MANIFEST \
+  TEST_PINNED_SOURCE APP_ENV POSTGRES_USER POSTGRES_PASSWORD TEST_PROJECT TEST_SESSION \
+  TEST_DATABASE_DISPOSABLE TEST_RUNNER_HOSTNAME TEST_TOOLING_IMAGE \
   COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES COMPOSE_PATH_SEPARATOR \
   PYTEST_ADDOPTS PYTEST_PLUGINS \
   COVERAGE_FILE COVERAGE_PROCESS_START COVERAGE_RCFILE; do
@@ -47,7 +47,7 @@ export TEST_PROJECT="$project"
 export TEST_SESSION=$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')
 export POSTGRES_USER="test_$("$python" -B -c 'import secrets; print(secrets.token_hex(12))')"
 export POSTGRES_PASSWORD="test-$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')"
-export REDIS_PASSWORD="test-$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')"
+export="test-$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')"
 [[ ! -L .host-sessions ]] || { echo 'Unsafe session directory.' >&2; exit 2; }
 mkdir -p .host-sessions
 temporary=$(mktemp -d "$root/.host-sessions/${project}.XXXXXX")
@@ -137,7 +137,7 @@ if [[ "$mode" == certify ]]; then
 fi
 echo "Owned test project: $project"
 started=true
-execute "${compose[@]}" up -d --wait --wait-timeout 90 postgres redis
+execute "${compose[@]}" up -d --wait --wait-timeout 90 postgres
 "$python" -B scripts/testing/test_resources.py receipt "$project" "$TEST_SESSION" "$TEST_SESSION_MANIFEST"
 owned_run -m alembic upgrade head
 if [[ "$mode" == test ]]; then

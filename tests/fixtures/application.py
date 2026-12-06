@@ -17,7 +17,6 @@ def app_factory() -> Iterator[Callable[[Mapping[str, str]], Flask]]:
 
     yield make
     for app in apps:
-        app.extensions["goalstats_cache"].close()
         app.extensions["goalstats_database"].dispose()
 
 

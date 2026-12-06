@@ -33,7 +33,7 @@ def schema_contract(connection):
 
 def test_ready_uses_real_postgresql_and_releases_connection(postgres_app):
     response = postgres_app.test_client().get("/ready")
-    assert (response.status_code, response.text) == (200, "Degraded")
+    assert (response.status_code, response.text) == (200, "Healthy")
     assert postgres_app.extensions["goalstats_database"].engine.pool.checkedout() == 0
 
 

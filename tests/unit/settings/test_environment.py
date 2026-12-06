@@ -21,7 +21,6 @@ def test_active_private_parser_rejects_lines(tmp_path, content):
     "key",
     [
         "DATABASE_URL",
-        "REDIS_URL",
         "POSTGRES_PASSWORD",
         "APP_PORT",
         "TEST_DATABASE_DISPOSABLE",
@@ -64,8 +63,6 @@ def test_current_example_and_container_identity(tmp_path, monkeypatch):
     assert config.database.url.database == "goal_stats_service_local"
     assert config.database.url.username == "goalstats"
     assert config.database.url.password == values["POSTGRES_PASSWORD"]
-    assert config.redis.url == "redis://127.0.0.1:56379/0"
-    assert config.redis.cache_key_prefix == "goal-stats-service:local:v1"
 
 
 @pytest.mark.parametrize("value", ["$(touch secret)", "${HOME}", '"secret"', "a b", "a#b", "a@b"])
@@ -80,7 +77,7 @@ def test_public_password_rejects_ambiguous_values_without_disclosure(tmp_path, v
     assert value not in str(error.value)
 
 
-@pytest.mark.parametrize("key", ["APP_PORT", "POSTGRES_PORT", "REDIS_PORT"])
+@pytest.mark.parametrize("key", ["APP_PORT", "POSTGRES_PORT"])
 def test_public_ports_validate(tmp_path, key):
     from settings.environment import local_values
 
