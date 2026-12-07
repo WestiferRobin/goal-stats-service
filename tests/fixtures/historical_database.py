@@ -14,8 +14,8 @@ from alembic.config import Config
 from flask import Flask
 from sqlalchemy import event, func, inspect, select, text
 
-from football.cli import register_commands
-from football.historical_dataset import APPROVED_DATASETS, load_manifest
+from engine.cli import register_commands
+from engine.data.catalog import APPROVED_DATASETS, load_manifest
 from infra.resources.db import Database
 from models.competition import Competition
 from models.match import Match
@@ -65,7 +65,7 @@ def import_target(import_database):
 def pinned_fixture(historical_csv, monkeypatch):
     manifest = historical_csv.write()
     monkeypatch.setattr(
-        "football.historical_import.load_manifest",
+        "engine.data.importer.load_manifest",
         lambda dataset_id="womens-world-cup-2023": manifest,
     )
     return historical_csv
@@ -186,7 +186,7 @@ def edition_source(tmp_path, monkeypatch):
     checksum = hashlib.sha256(payload).hexdigest()
     # Only test source provenance differs. All edition facts and runtime parsing stay strict.
     synthetic = {key: m.model_copy(update={"sha256": checksum}) for key, m in manifests.items()}
-    monkeypatch.setattr("football.historical_import.load_manifest", lambda key: synthetic[key])
+    monkeypatch.setattr("engine.data.importer.load_manifest", lambda key: synthetic[key])
     return tmp_path, synthetic
 
 

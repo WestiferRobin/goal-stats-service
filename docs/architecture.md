@@ -32,11 +32,16 @@ Browser → Next.js gateway → Flask blueprint → Pydantic request schema
 
 - exceptions/: Safe HTTP/domain error translation without exposing database details or credentials
 
-- football/, research/: Calculations, source import/provenance and explicitly scoped research/evidence logic
+- engine/: Calculations, source import/provenance, experimental models and evidence validation
 
 Team, Competition, Match, Scenario and Prediction services have singular modules;
-EvaluationService dispatches the approved evaluation workflows with supporting
-pilot/full/recovery/research services. Factories inject concrete dependencies. Flat
+`services/evaluation/base.py` defines EvaluationService and dispatches the approved
+evaluation workflows with supporting pilot/full/recovery/research modules in the
+same package. `engine/` groups core calculations in `base.py` and `prediction.py`,
+with `data/`, `bootstrap/`, `evaluation/`, `models/` and `ratings/` subpackages. Package
+initializers are inert; callers import implementation modules directly, and
+evaluation dispatch retains its deferred imports. Factories inject concrete
+dependencies. Flat
 `src/` is the Python import root, not a `src` package; schemas export their public
 contracts through domain package initializers. There is no generic repository,
 custom UnitOfWork, asynchronous ORM, queue or separate auth microservice.
@@ -119,10 +124,30 @@ src/
 ├── infra/resources/         # Database and optional Redis resources
 ├── models/                  # SQLAlchemy schema
 ├── settings/, exceptions/   # Configuration and safe failures
-└── football/, research/     # Calculations and approved evidence
+└── engine/                  # Calculations, experimental models and approved evidence
 alembic/versions/            # Preserving forward migrations
 tests/                      # Unit/integration tests and owned fixtures
 scripts/                    # Development, testing, import and export tools
 ```
 
 See [database](database.md) for the complete schema, relationship map and preservation policy. Flat `src/` imports and explicit service construction keep dependencies visible and allow isolated domain tests without framework globals.
+
+## Experimental calculations and evidence ownership
+
+`engine/models/three_input.py` contains the offline A/B/C experimental predictors;
+`engine/ratings/special.py` contains evidence-gated Star Power and Clutch aggregation.
+`engine/evaluation/validation.py`, `feasibility.py` and `duration_audit.py` conduct
+offline experiments and inventories. They import shared pinned evidence loaders
+from `engine/evaluation/evidence.py`, not application services. Canonical hashes,
+cutoff checks and fail-closed validation remain part of those loaders. Service
+adapters retain their existing package and HTTP orchestration interfaces.
+
+The five experimental modules are not dependencies of runtime application modules,
+even through deferred or transitive imports. `services/evaluation/research.py`
+remains the runtime adapter for pinned `data/research/` predictions and diagnostics;
+HTTP requests do not execute experimental builders, calibration or bootstrap runs.
+The separate `engine/evaluation/duration.py` interface still reports evidence
+blockers and never produces validated 80-minute predictions. Moving code does not
+promote models: retrospective classifications, missing-input exclusions and
+production-ineligibility remain unchanged. Database persistence models remain in
+`src/models/`; `engine/models/` means computational prediction models.

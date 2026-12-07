@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from research.duration_audit import build
+from engine.evaluation.duration_audit import build
 
 if __name__ == "__main__":
     target = Path(__file__).resolve().parents[2] / "data/research/duration-80-v1"

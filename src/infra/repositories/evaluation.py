@@ -98,3 +98,60 @@ class EvaluationRepository:
             "source_hash": release.sha256,
             "reason": None if row and row.rank is not None else "missing_rank_in_pre_match_release",
         }
+
+    def rankings(
+        self, session: Session, cases: list[HistoricalCase]
+    ) -> dict[str, list[dict[str, object]]]:
+        """Project the same prior-release ranks in three reads within the caller's snapshot."""
+        if not cases:
+            return {}
+        releases = list(
+            session.scalars(
+                select(RankingRelease)
+                .where(RankingRelease.published_on < max(case.day for case in cases))
+                .order_by(RankingRelease.published_on.desc(), RankingRelease.release_id)
+            )
+        )
+        prior = {
+            day: next((release for release in releases if release.published_on < day), None)
+            for day in {case.day for case in cases}
+        }
+        identities = {identity for case in cases for identity in (case.home_id, case.away_id)}
+        mappings = {
+            mapping.team_id: mapping.fifa_team_id
+            for mapping in session.scalars(
+                select(FifaTeamMapping).where(FifaTeamMapping.team_id.in_(identities))
+            )
+        }
+        release_ids = {release.release_id for release in prior.values() if release is not None}
+        observations = {
+            (row.release_id, row.fifa_team_id): row
+            for row in session.scalars(
+                select(RankingObservation).where(
+                    RankingObservation.release_id.in_(release_ids),
+                    RankingObservation.fifa_team_id.in_(set(mappings.values())),
+                )
+            )
+        }
+
+        def project(team_id: int, day: date) -> dict[str, object]:
+            release = prior[day]
+            if release is None:
+                return {"rank": None, "reason": "no_pre_match_ranking_release"}
+            fifa_id = mappings.get(team_id)
+            row = observations.get((release.release_id, fifa_id)) if fifa_id is not None else None
+            return {
+                "rank": row.rank if row else None,
+                "published_on": release.published_on.isoformat(),
+                "release_id": release.release_id,
+                "source": release.source_url,
+                "source_hash": release.sha256,
+                "reason": None
+                if row and row.rank is not None
+                else "missing_rank_in_pre_match_release",
+            }
+
+        return {
+            case.match_key: [project(case.home_id, case.day), project(case.away_id, case.day)]
+            for case in cases
+        }

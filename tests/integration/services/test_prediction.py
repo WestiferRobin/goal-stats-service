@@ -5,9 +5,9 @@ from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from football.engine import Match as EngineMatch
-from football.engine import Team as EngineTeam
-from football.report import report
+from engine.base import Match as EngineMatch
+from engine.base import Team as EngineTeam
+from engine.evaluation.report import report
 from models.prediction import Prediction
 from models.team import Team
 from tests.fixtures.historical_database import count, generate, history_url
@@ -58,12 +58,12 @@ def test_engine_parity_effective_inputs_and_no_transaction_during_compute(
         calls.append(match)
         return report(match)
 
-    monkeypatch.setattr("football.scenario_prediction.report", wrapped)
+    monkeypatch.setattr("engine.prediction.report", wrapped)
 
     def forbidden(*args, **kwargs):
         raise AssertionError("No prototype lookup or network requests allowed")
 
-    monkeypatch.setattr("football.provider.api_get", forbidden)
+    monkeypatch.setattr("engine.provider.api_get", forbidden)
     response = generate(scenario_client, saved_scenario)
     saved = response.json
     assert len(calls) == 1 and saved["output"] == expected
@@ -130,7 +130,7 @@ def test_recalculation_preserves_A_and_B_and_reopens_after_restart(
 def test_concurrent_scenario_edit_after_capture_keeps_original_inputs(
     scenario_client, saved_scenario, monkeypatch
 ):
-    from football.scenario_prediction import predict_inputs
+    from engine.prediction import predict_inputs
 
     def edit_then_compute(inputs):
         patch = scenario_client.patch(
@@ -170,7 +170,7 @@ def test_concurrent_scenario_edit_after_capture_keeps_original_inputs(
 def test_invalid_output_never_persists(
     scenario_client, saved_scenario, import_database, monkeypatch, change
 ):
-    from football.scenario_prediction import predict_inputs
+    from engine.prediction import predict_inputs
 
     monkeypatch.setattr(
         "services.prediction.predict_inputs", lambda inputs: {**predict_inputs(inputs), **change}

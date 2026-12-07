@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import event
 
-from football.historical_import import import_historical_dataset
+from engine.data.importer import import_historical_dataset
 
 
 @pytest.mark.postgres

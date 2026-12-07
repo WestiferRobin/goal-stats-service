@@ -3,9 +3,9 @@
 import hashlib
 import json
 
-from research.model_validation import PACKAGE, evaluate, reconstruct
-from research.special_ratings import digest
-from research.three_input import SPEC
+from engine.evaluation.validation import PACKAGE, evaluate, reconstruct
+from engine.models.three_input import SPEC
+from engine.ratings.special import digest
 
 
 def main() -> None:

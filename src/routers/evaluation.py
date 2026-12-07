@@ -9,7 +9,7 @@ from exceptions.handlers import object_body
 from routers.openapi import errors
 from schemas.evaluation.request import FULL_DATASET, BacktestRequest
 from schemas.evaluation.response import BacktestResponse
-from services.evaluation import EvaluationService
+from services.evaluation.base import EvaluationService
 
 
 def create_evaluation_blueprint(service: EvaluationService) -> APIBlueprint:

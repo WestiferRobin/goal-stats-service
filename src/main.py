@@ -36,8 +36,8 @@ from flask_openapi3.openapi import OpenAPI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from engine.cli import register_commands
 from exceptions.handlers import problem, register_error_handlers, request_validation
-from football.cli import register_commands
 from infra.repositories.competition import CompetitionRepository
 from infra.repositories.evaluation import EvaluationRepository
 from infra.repositories.match import MatchRepository
@@ -56,7 +56,7 @@ from routers.scenario import create_scenarios_blueprint
 from routers.team import create_team_blueprint
 from schemas.problem import ProblemDetailSchema
 from services.competition import CompetitionService
-from services.evaluation import EvaluationService
+from services.evaluation.base import EvaluationService
 from services.match import MatchService
 from services.prediction import PredictionService
 from services.scenario import ScenarioService

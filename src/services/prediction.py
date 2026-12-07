@@ -6,8 +6,8 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import Conflict, HTTPException, NotFound
 
+from engine.prediction import predict_inputs, predict_state
 from exceptions.base import DomainError, PredictionGenerationError
-from football.scenario_prediction import predict_inputs, predict_state
 from infra.repositories.prediction import PredictionRepository
 from models.prediction import Prediction
 from schemas.prediction import (

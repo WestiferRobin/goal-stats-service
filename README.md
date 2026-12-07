@@ -27,6 +27,13 @@ in `requirements.txt`. Redis is not an implemented session store.
 Next.js gateway → Flask routes → schemas → services → repositories → SQLAlchemy → PostgreSQL
 ```
 
+The `src/engine/` package groups calculations, historical data, bootstrap,
+evaluation, computational models and ratings. Experimental implementations retain
+their research-only eligibility and run offline; the application replays pinned
+research artifacts through its evaluation services. `src/models/` remains the
+database model package, separate from `src/engine/models/`. Evaluation workflows live in
+`src/services/evaluation/`; the other domain services retain their singular modules.
+
 The application factory constructs resources and injects services into blueprints.
 Schemas validate inputs; services own business decisions, serialization and
 transactions; repositories own SQL. Calculation code operates on captured inputs

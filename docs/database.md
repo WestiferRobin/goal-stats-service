@@ -237,7 +237,7 @@ local session directory or reacquire a different snapshot. Back up the target da
 `pg_restore --list`. From the repository root, run:
 
 ```sh
-PYTHONPATH=src .venv/bin/python -B -m football.enrichment import \
+PYTHONPATH=src .venv/bin/python -B -m engine.ratings.enrichment import \
   --directory data/bootstrap/fifa-enrichment-v1 --cutoff 2026-06-10 \
   --target local --expect-host 127.0.0.1 \
   --expect-database goal_stats_service_local
@@ -259,9 +259,9 @@ Acquisition requires network access; replay/import uses only the saved package
 and the committed results CSV. Choose a fresh acquisition directory:
 
 ```sh
-PYTHONPATH=src .venv/bin/python -B -m football.enrichment acquire \
+PYTHONPATH=src .venv/bin/python -B -m engine.ratings.enrichment acquire \
   --directory .host-sessions/fifa-rankings-YYYYMMDD
-PYTHONPATH=src .venv/bin/python -B -m football.enrichment import \
+PYTHONPATH=src .venv/bin/python -B -m engine.ratings.enrichment import \
   --directory .host-sessions/fifa-rankings-YYYYMMDD \
   --target local --expect-host 127.0.0.1 \
   --expect-database goal_stats_service_local --report .host-sessions/dry-run.json

@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 from werkzeug.exceptions import NotFound
 
-from football.scenario_prediction import predict_inputs
+from engine.prediction import predict_inputs
 from models.prediction import Prediction
 from schemas.prediction import PredictionHistoryQuery
 from services import prediction
@@ -314,7 +314,7 @@ def test_frozen_v1_and_v2_coexist_without_recalculation(
 
     monkeypatch.setattr(prediction, "predict_inputs", forbidden)
     monkeypatch.setattr(prediction, "predict_state", forbidden)
-    monkeypatch.setattr("football.engine.Match.calculate_probabilities", forbidden)
+    monkeypatch.setattr("engine.base.Match.calculate_probabilities", forbidden)
     assert service.get(1) == expected
     assert service.get(2) == generated
     assert service.history(7, PredictionHistoryQuery()) == [generated, expected]
@@ -370,7 +370,7 @@ def test_prediction_rejects_mismatched_database_dependencies():
 def test_preview_captures_ids_then_computes_without_writes(
     service_context, scenario_projection, scenario_body, monkeypatch
 ):
-    from football.scenario_prediction import predict_state
+    from engine.prediction import predict_state
     from schemas.prediction.request import PredictionPreview
 
     service, saved, _ = setup(service_context, scenario_projection)

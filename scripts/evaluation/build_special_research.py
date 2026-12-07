@@ -3,8 +3,8 @@
 import hashlib
 import json
 
-from research.feasibility import PACKAGE, build
-from research.special_ratings import SPEC, digest
+from engine.evaluation.feasibility import PACKAGE, build
+from engine.ratings.special import SPEC, digest
 
 
 def main() -> None:

@@ -5,11 +5,11 @@ from datetime import date
 import pytest
 from sqlalchemy import event
 
-from football import team_ratings
-from football.historical_dataset import APPROVED_DATASETS
-from football.historical_import import import_historical_dataset
+from engine.data.catalog import APPROVED_DATASETS
+from engine.data.importer import import_historical_dataset
+from engine.ratings import base as team_ratings
 from schemas.evaluation.request import FULL_DATASET
-from services.evaluation_full import assets
+from services.evaluation.full import assets
 from tests.fixtures.historical_database import snapshot
 
 
@@ -23,7 +23,7 @@ def test_full_http_cohort_metrics_replay_protocols_and_preservation(
             import_database, pinned_source.parent, import_target, dataset_id=dataset
         )
     rows = team_ratings.read_results(pinned_source.read_bytes())
-    monkeypatch.setattr("services.evaluation.approved_source", lambda: rows)
+    monkeypatch.setattr("services.evaluation.base.approved_source", lambda: rows)
     monkeypatch.setattr("main.Database", lambda _: import_database)
     client = app_factory(postgres_config).test_client()
     url = "/api/v1/evaluations/backtests"

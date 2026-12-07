@@ -48,7 +48,7 @@ def test_deployment_start(
     if "alembic" in expected_commands:
         assert calls[0] == "alembic upgrade head"
     if "python" in expected_commands:
-        assert calls[0] == "python -m football.bootstrap --confirm-production"
+        assert calls[0] == "python -m engine.bootstrap.base --confirm-production"
     if "gunicorn" in expected_commands:
         assert f"--bind 0.0.0.0:{port or '8000'}" in calls[-1]
         assert "main:create_app()" in calls[-1]

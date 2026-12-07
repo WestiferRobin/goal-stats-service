@@ -32,11 +32,11 @@ The score basis is `including_extra_time_no_shootout`.
 
 ## Pure validation contract
 
-`src/football/historical_dataset.py` defines the typed manifest, historical team,
+`src/engine/data/catalog.py` defines the typed manifest, historical team,
 competition and match records, normalization and identity helpers. It performs no
 network requests, database writes, import transactions, or CLI selection changes.
 
-The historical adapter in `src/football/datasets.py` enforces this contract:
+The historical adapter in `src/engine/data/datasets.py` enforces this contract:
 
 1. Verify the **full upstream bytes** against the manifest SHA-256 before selecting
    rows. Decode CSV as UTF-8 (an optional BOM is allowed); reject missing, extra, reordered or duplicate

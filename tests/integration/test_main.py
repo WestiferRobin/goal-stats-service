@@ -44,8 +44,8 @@ def test_empty_database_startup_never_imports(
         pytest.fail("Startup must never select a dataset or invoke an importer")
 
     for module, name in [
-        ("football.cli", "import_historical_dataset"),
-        ("football.historical_import", "load_manifest"),
+        ("engine.cli", "import_historical_dataset"),
+        ("engine.data.importer", "load_manifest"),
     ]:
         monkeypatch.setattr(f"{module}.{name}", forbidden)
     monkeypatch.setattr(main, "Database", lambda _: import_database)
@@ -307,7 +307,7 @@ from models.base import Base
 import importlib.util
 assert importlib.util.find_spec('services.football') is None
 assert importlib.util.find_spec('routers.football') is None
-assert importlib.util.find_spec('football.import_data') is None
+assert importlib.util.find_spec('engine.import_data') is None
 assert set(Base.metadata.tables) == {
     'teams', 'competitions', 'matches', 'scenarios', 'predictions', 'users',
     'ranking_releases', 'ranking_observations', 'fifa_team_mappings', 'rating_runs', 'team_ratings'

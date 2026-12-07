@@ -9,7 +9,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from football.historical_dataset import name_key
+from engine.data.catalog import name_key
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISION = "1855e313ae8bcd0330426e62c8e4cf15ce45077c"

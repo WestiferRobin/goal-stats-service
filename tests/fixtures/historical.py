@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from football.historical_dataset import REQUIRED_COLUMNS, load_manifest, normalize_label
+from engine.data.catalog import REQUIRED_COLUMNS, load_manifest, normalize_label
 
 
 @dataclass

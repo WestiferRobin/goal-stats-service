@@ -630,7 +630,7 @@ probability table, confusion matrix and provenance remain available for eligible
 ## Reference calculation boundaries
 
 RoadToTheFinal is the attributed mathematical reference, not a second production catalog
-or persistence service. `football/report.py` owns pure formatting. Inactive reference
-helpers in `football/historical.py`, `live.py` and `provider.py` have no active HTTP route;
+or persistence service. `engine/evaluation/report.py` owns pure formatting. Inactive reference
+helpers in `engine/data/historical.py`, `engine/live.py` and `engine/provider.py` have no active HTTP route;
 they do not define `/evaluations/backtests`. Parser defaults are not observed facts, and
 the old advancement-winner metric is not three-way accuracy. Live feeds remain unsupported.

@@ -18,7 +18,9 @@ integration belongs to the frontend's owned normalized suite.
 
 Domain schema tests follow the existing schema packages; evaluation/research contracts
 and their fingerprints are also covered by the maintained suites.
-Service unit tests remain under `tests/unit/services/`; pure prediction calculations,
+Service unit tests remain under `tests/unit/services/`, with evaluation workflows
+in `tests/unit/services/evaluation/`. Engine tests mirror `src/engine/` under
+`tests/unit/engine/` and `tests/integration/engine/`; pure prediction calculations,
 settings, and shared utilities retain their existing suites. Routers have integration
 tests, with no router unit-test category. Shared Redis resource tests live in
 `tests/unit/infra/resources/test_redis.py` and
@@ -44,9 +46,9 @@ and orchestration behavior. Schema unit tests mirror request, response and base
 modules where existing assertions warrant them; `schemas/test_common.py` preserves
 the approved schema fingerprints and package export identities.
 
-Historical CLI integration lives in `integration/football/test_cli.py`. Importer,
+Historical CLI integration lives in `integration/engine/test_cli.py`. Importer,
 multi-edition and read-only historical SQL checks live in
-`integration/football/test_historical_import.py`. Script-owned unit tests remain
+`integration/engine/data/test_importer.py`. Script-owned unit tests remain
 explicit exceptions to the `src/` naming mirror. No empty modules are created for
 uncovered source files. Standalone migration tests remain removed; embedded upgrade,
 data-preservation and schema-readiness assertions remain with their owning tests.
@@ -130,8 +132,8 @@ integration run exercises real provider ownership and completion cleanup.
 ### Pinned historical source certification
 
 `make test` explicitly selects `-m 'not pinned_source'`: all Unit and Integration tests
-except the one real-source test. `make certify` selects both directories without a marker
-exclusion, including that test in the same coverage/pytest invocation. `pytest.ini` has
+except the five pinned-source tests. `make certify` selects both directories without a marker
+exclusion, including all five tests in the same coverage/pytest invocation. `pytest.ini` has
 no global marker filter; direct full pytest therefore also requires the source/provider
 receipts. There is no separate acceptance command, second pytest stage or global seed.
 
@@ -175,9 +177,9 @@ host without implementing and verifying that support. Dated reports are historic
 The following suites isolate their modules' behavior while retaining existing integration coverage:
 
 - `tests/unit/exceptions/test_handlers.py`
-- `tests/unit/football/test_cli.py`
-- `tests/unit/football/test_historical_import.py`
-- `tests/unit/football/test_scenario_prediction.py`
+- `tests/unit/engine/test_cli.py`
+- `tests/unit/engine/data/test_importer.py`
+- `tests/unit/engine/test_prediction.py`
 - `tests/unit/infra/test_base.py`
 - `tests/unit/schemas/match/test_response.py`
 - `tests/unit/schemas/scenario/test_response.py`
@@ -283,3 +285,21 @@ historical source, coverage, migration and enrichment evidence.
 
 Current acceptance requires the supported commands above and successful cleanup.
 Historical runtime counts, old revisions and retired test harnesses are not current instructions.
+
+### Experimental model consolidation
+
+Offline experimental tests now live in `tests/unit/engine/models/`,
+`tests/unit/engine/ratings/test_special.py`, and the evaluation tests
+`test_validation.py`, `test_feasibility.py` and `test_duration_audit.py`.
+The feasibility suite enforces absence of the retired source namespace, the full
+transitive experimental import boundary, engine-to-service dependency direction,
+and eager/new deferred cycle restrictions. Historical `data/research/` package
+names and archived source references remain unchanged.
+
+Reproduction commands remain `PYTHONPATH=src .venv/bin/python -B` followed by
+`scripts/evaluation/build_three_input.py`, `build_special_research.py` or
+`build_duration_audit.py`. These are explicit offline builders that write their
+versioned evidence outputs; use a disposable reproduction checkout and review
+hashes before changing any approval pin. Normal HTTP requests only replay the
+approved experimental artifacts. Test coverage certifies software behavior, not
+prospective scientific validity.

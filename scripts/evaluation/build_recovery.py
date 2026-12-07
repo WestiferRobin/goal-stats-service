@@ -8,10 +8,17 @@ import hashlib
 import json
 from datetime import date, timedelta
 
-from football import team_ratings
-from football.results_recovery import OVERLAY_SHA256, RECOVERY_ID, ROOT, load_overlay, merge_results
-from services.evaluation import approved_source, digest
-from services.evaluation_full import MANIFEST_SHA256, assets
+from engine.evaluation.evidence import FULL_MANIFEST_SHA256 as MANIFEST_SHA256
+from engine.evaluation.evidence import approved_source, digest
+from engine.evaluation.evidence import load_full_assets as assets
+from engine.evaluation.recovery import (
+    OVERLAY_SHA256,
+    RECOVERY_ID,
+    ROOT,
+    load_overlay,
+    merge_results,
+)
+from engine.ratings import base as team_ratings
 
 
 def write(name, value):

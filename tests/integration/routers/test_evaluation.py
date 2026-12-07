@@ -1,5 +1,6 @@
 """HTTP and PostgreSQL checks using owned disposable infrastructure only."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -13,7 +14,7 @@ from models.prediction import Prediction
 from models.scenario import Scenario
 from models.team import Team
 from schemas.evaluation.response import BacktestResponse
-from services.evaluation import EvaluationPackage, EvaluationService
+from services.evaluation.base import EvaluationPackage, EvaluationService
 
 URL = "/api/v1/evaluations/backtests"
 BODY = {"dataset_id": "womens-world-cup-recorded-v1"}
@@ -201,8 +202,8 @@ def test_synthetic_positive_api_and_assumption_manifest(
     from dataclasses import replace
     from datetime import timedelta
 
-    from football.team_ratings import Result
-    from services.evaluation import RegulationEvidence
+    from engine.ratings.base import Result
+    from services.evaluation.base import RegulationEvidence
 
     day = date(2023, 8, 1)
     service = evaluation_client.application.extensions["evaluation_under_test"]
@@ -233,7 +234,7 @@ def test_synthetic_positive_api_and_assumption_manifest(
         )
         for n in range(1, 801)
     ]
-    monkeypatch.setattr("services.evaluation.approved_source", lambda: rows)
+    monkeypatch.setattr("services.evaluation.base.approved_source", lambda: rows)
     body = {
         **BODY,
         "mode": "retrospective_assumptions",
@@ -278,7 +279,7 @@ def test_unavailable_approved_asset_is_503_but_invalid_request_stays_400(
     evaluation_client, monkeypatch, tmp_path, caplog
 ):
     evaluation_client.application.extensions["evaluation_under_test"].package = None
-    monkeypatch.setattr("services.evaluation_full.ROOT", tmp_path)
+    monkeypatch.setattr("services.evaluation.full.ROOT", tmp_path)
     logger = evaluation_client.application.logger
     logger.addHandler(caplog.handler)
     try:
@@ -290,3 +291,102 @@ def test_unavailable_approved_asset_is_503_but_invalid_request_stays_400(
     assert str(tmp_path) not in response.get_data(as_text=True)
     assert "Evaluation asset unavailable" in caplog.text
     assert evaluation_client.post(URL, json={"dataset_id": "unknown"}).status_code == 400
+
+
+def test_batch_rankings_match_scalar_cutoffs_ties_and_missing_data(
+    evaluation_client, import_database
+):
+    repo = EvaluationRepository(import_database)
+    with import_database.transaction() as session:
+        session.add(
+            RankingRelease(
+                release_id="a-tie",
+                published_on=date(2023, 7, 31),
+                retrieved_at=datetime(2026, 1, 1, tzinfo=UTC),
+                source_url="synthetic://tie",
+                sha256="e" * 64,
+                index_sha256="f" * 64,
+                release_metadata={},
+            )
+        )
+        session.flush()
+        session.add(
+            RankingObservation(
+                release_id="a-tie", fifa_team_id="A", rank=None, points=None, status=0, raw={}
+            )
+        )
+        session.execute(delete(RankingObservation).where(RankingObservation.release_id == "future"))
+    with repo.transaction() as session:
+        case = repo.candidates(session)[0]
+        cases = [
+            replace(case, day=day, match_key=str(index))
+            for index, day in enumerate(
+                [
+                    date(2023, 7, 30),
+                    date(2023, 7, 31),
+                    date(2023, 8, 1),
+                    date(2023, 8, 2),
+                    date(2023, 8, 3),
+                ]
+            )
+        ]
+        actual = repo.rankings(session, cases)
+        assert actual == {
+            c.match_key: [
+                repo.ranking(session, c.home_id, c.day),
+                repo.ranking(session, c.away_id, c.day),
+            ]
+            for c in cases
+        }
+        assert actual["0"][0] == {"rank": None, "reason": "no_pre_match_ranking_release"}
+        assert actual["2"][0]["release_id"] == "a-tie"
+        assert actual["2"][0]["rank"] is None
+        assert actual["2"][1]["reason"] == "missing_rank_in_pre_match_release"
+        assert actual["3"][0]["release_id"] == "same-day"
+        assert actual["4"][0]["release_id"] == "future"
+        assert actual["4"][0]["rank"] is None
+
+
+def test_batch_rankings_three_reads_for_full_cohort_and_zero_for_empty(
+    evaluation_client, import_database
+):
+    repo = EvaluationRepository(import_database)
+    statements = []
+
+    def record(conn, cursor, statement, params, context, many):
+        statements.append(statement)
+
+    with repo.transaction() as session:
+        case = repo.candidates(session)[0]
+        cases = [replace(case, match_key=str(index)) for index in range(348)]
+        event.listen(import_database.engine, "before_cursor_execute", record)
+        try:
+            assert repo.rankings(session, []) == {}
+            assert statements == []
+            result = repo.rankings(session, cases)
+        finally:
+            event.remove(import_database.engine, "before_cursor_execute", record)
+        assert len(statements) == 3
+        assert all(statement.lstrip().upper().startswith("SELECT") for statement in statements)
+        assert len(result) == 348
+        assert all(ranks[0]["rank"] == 10 for ranks in result.values())
+        assert session.scalar(text("SHOW transaction_read_only")) == "on"
+        assert session.scalar(text("SHOW transaction_isolation")) == "repeatable read"
+
+
+def test_batch_rankings_observe_changes_in_next_transaction(evaluation_client, import_database):
+    repo = EvaluationRepository(import_database)
+    with repo.transaction() as session:
+        cases = repo.candidates(session)
+        first = repo.rankings(session, cases)
+        assert first[cases[0].match_key][0]["rank"] == 10
+    with import_database.transaction() as session:
+        session.get(RankingObservation, ("before", "A")).rank = 7
+    with repo.transaction() as session:
+        cases = repo.candidates(session)
+        second = repo.rankings(session, cases)
+        assert second[cases[0].match_key][0]["rank"] == 7
+        assert second[cases[0].match_key] == [
+            repo.ranking(session, cases[0].home_id, cases[0].day),
+            repo.ranking(session, cases[0].away_id, cases[0].day),
+        ]
