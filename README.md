@@ -5,7 +5,7 @@
 GoalStats is Team Squared's CS 514 women's football analytics application. This
 repository owns the Flask API, football calculations, PostgreSQL data, migrations
 and explicit import tools. The sibling [goal-stats-app](https://github.com/WestiferRobin/goal-stats-app/blob/master/README.md)
-provides the eight-view Next.js website.
+provides the ten-view Next.js website, including Login and Register.
 
 ## Features
 
@@ -137,6 +137,6 @@ Registration, login, current-user verification and logout use PostgreSQL-backed
 legacy ownerless records remain stored but inaccessible through those APIs.
 See [authentication contracts](docs/api.md#authentication-and-saved-record-access).
 
-Backend integration includes CSRF and shared credential-abuse protections. Frontend
-integration, full certification and coordinated deployment remain pending; existing
-frontend callers must adopt the session and CSRF contracts before release.
+Backend integration includes CSRF and shared credential-abuse protections. The integrated
+frontend adopts the session and CSRF contracts. See [testing](docs/testing.md) and
+[TODO](docs/TODO.md) for current certification evidence and remaining hosted-release gates.

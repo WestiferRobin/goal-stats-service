@@ -561,6 +561,16 @@ def test_pinned_source_import_repeat_and_application_restart(
         assert dry.exit_code == 0, dry.output
         assert not json.loads(dry.output)["committed"]
     assert snapshot(import_database) == before
+    # Saved records now require a real owner; retain credentials and sessions through imports.
+    client.environ_base["HTTP_X_GOALSTATS_CSRF"] = "1"
+    credentials = {
+        "email": "pinned-source-owner@example.test",
+        "password": "Pinned source preservation password!",
+    }
+    assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
+    assert client.post("/api/v1/auth/login", json=credentials).status_code == 200
+    owner = client.get("/api/v1/auth/me").json
+    before = snapshot(import_database)
     preserved_user_records = None
     original_2023 = None
     reports = []
@@ -848,9 +858,14 @@ def test_pinned_source_import_repeat_and_application_restart(
     assert snapshot(import_database) == after
 
     # Recreate the Flask application and connection pool against the same disposable schema.
-    app.extensions["goalstats_cache"].close()
+    assert "goalstats_cache" not in app.extensions
     import_database.dispose()
     restarted = app_factory(postgres_config).test_client()
+    assert restarted.get(history_path).status_code == 401
+    cookie = client.get_cookie("goalstats_session", path="/api/v1")
+    assert cookie is not None
+    restarted.set_cookie("goalstats_session", cookie.value, path=cookie.path)
+    assert restarted.get("/api/v1/auth/me").json == owner
     assert restarted.get("/ready").status_code == 200
     assert restarted.get("/swagger/v1/swagger.json").json == spec
     assert snapshot(import_database) == after

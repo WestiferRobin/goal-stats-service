@@ -3,7 +3,8 @@
 GoalStats is a single Flask application with explicit domain services and PostgreSQL
 persistence. It implements 17 football operations, including evaluation/backtesting,
 and versioned ranking/rating enrichment. The pure football engine has no Flask or
-provider dependency. Authentication remains planned; see [TODO](TODO.md).
+provider dependency. Four authentication operations, PostgreSQL sessions and saved-record
+ownership are implemented; see [TODO](TODO.md).
 
 ## Request flow and responsibilities
 

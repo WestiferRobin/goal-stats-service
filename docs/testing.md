@@ -187,17 +187,15 @@ and `coverage.xml` in its unique ignored report directory and removes that invoc
 raw `.coverage` during exit cleanup, including failure paths. Missing reports, insufficient
 coverage, test failures or cleanup failures prevent PASS; prior failure codes survive cleanup.
 
-## Planned account and ownership acceptance
+## Account and ownership acceptance
 
-After implementation, add guest/User A/User B registration, uniqueness/hash, login,
-expiry, verification and logout/revocation tests; enforce private scenario/prediction
-isolation through real database queries and direct API calls. Test legacy-row policy,
-migration preservation, request/service/user boundaries and concurrent mutation safety.
-Existing disposable-resource ownership checks do not prove end-user ownership.
-Extend all current contracts and regression assertions; never bypass authentication
-globally in fixtures or send automated writes to development/production resources.
-See [Gold Team guide](development.md#gold-team-implementation-guide) and
-[TODO](TODO.md).
+The implemented suites cover guest/User A/User B registration, uniqueness/hash checks,
+login, expiry, verification, logout/revocation and private scenario/prediction isolation
+through real PostgreSQL queries and direct API calls. They also verify legacy-row
+preservation, guarded migrations, request/service/user boundaries and concurrent abuse
+counters. Existing disposable-resource ownership checks remain independent of end-user
+ownership. Saved fixtures authenticate normally; no global authentication bypass is used.
+See [Gold Team guide](development.md#gold-team-implementation-guide) and [TODO](TODO.md).
 
 ## Certification contract
 
@@ -311,4 +309,27 @@ legacy ownerless fixture rows and retain their row/snapshot assertions; separate
 verify auth-bearing records refuse destructive downgrade and failed DDL rolls back.
 The original football schema/spec fingerprints remain frozen; the authenticated
 OpenAPI fingerprint additionally captures new routes and authorization responses.
-Full certification and frontend E2E remain separate, deferred release gates.
+Full certification and frontend E2E were completed in the final local run below; hosted deployment remains a separate release gate.
+
+## Final full-stack certification — December 7, 2026
+
+The integrated application passed local semester-submission certification. Backend:
+2,034 tests in `make test`; 2,039 in full `make certify` (1,489 unit + 550 integration,
+zero skipped), with 96.257095% combined statement/branch coverage against the unchanged
+95% gate. Frontend: 535 unit/component tests, 52 lifecycle/configuration checks,
+11 runner-safety checks, two Compose checks, lint, typecheck and production builds;
+54 normalized browser cases, five real-account browser cases and 36 default browser
+cases. Default and unit reruns are overlapping regressions, not additional unique cases.
+
+The normalized Next process now declares its exact trusted loopback origin; isolated
+Home/default browser fixtures declare a guest session. These fixture corrections do
+not weaken origin, CSRF, authentication or coverage checks. The pinned-source backend
+acceptance test retains real owner/session continuity across imports and restart.
+Ten-view captures cover 320, 390, 768 and 1440px. All databases were owned disposable
+PostgreSQL fixtures; no production database was connected.
+
+The sibling `goalstats-full-certification-2026-12-07/` directory contains `report.html`,
+raw logs, exact counts, execution/UTC timings, coverage JSON/XML/JUnit, 40 primary
+screenshots and cleanup/source-preservation receipts. Failed diagnostic attempts remain
+in the report, including the external Docker Desktop interruption and corrected test
+setup failures. This evidence is local and is not a hosted deployment attestation.

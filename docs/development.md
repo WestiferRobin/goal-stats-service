@@ -121,8 +121,10 @@ and predictions. Final application validation follows implementation and testing
 The backend implements registration/login/me/logout, scrypt, PostgreSQL 24-hour sessions,
 CSRF, shared credential limits and owner-scoped saved records. The user authorized
 these policies for this integration; see [API contracts](api.md#authentication-and-saved-record-access).
-Frontend session transport, account-switch recovery and full certification remain pending.
-The steps below remain a coordinated application checklist, not a claim that frontend work is complete.
+The integrated frontend implements session transport, account-switch recovery and
+private-state clearing. Full-stack verification is recorded in [testing](testing.md)
+and [remaining work](TODO.md); hosted deployment requires separate validation.
+The steps below remain the coordinated application contract and release checklist.
 
 ### Release decisions to coordinate
 

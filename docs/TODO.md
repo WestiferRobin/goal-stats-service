@@ -57,24 +57,25 @@ Source: [PR #7 — Remove Redis dependency](https://github.com/WestiferRobin/goa
 - [x] Confirm the intended `/health` and `/ready` behavior after removing Redis: liveness unchanged; readiness checks PostgreSQL and required schema, returning `Healthy` (200) or `Unhealthy` (503). Update OpenAPI, fingerprints, tests, and documentation only to match the reviewed behavior.
 - [x] Preserve PostgreSQL ownership, isolated disposable test sessions, source-pinning checks, migration/data-preservation protections, and existing API contracts; do not weaken test assertions, timeouts, coverage thresholds, or safety guards merely to obtain passing tests.
 - [x] Integrate Nikita's authentication/session implementation with PostgreSQL-backed sessions and no Redis dependency; resolve inherited application wiring while retaining engine/evaluation imports. Her original branch remains unchanged.
-- [ ] Run `make test` and `make certify` on the final combined backend, plus relevant frontend normalized integration/E2E flows; investigate all regressions and preserve source/data integrity.
+- [x] Run `make test` and `make certify` on the final combined backend, plus relevant frontend normalized integration/E2E flows; investigate all regressions and preserve source/data integrity.
 - [ ] Verify deployment environment, startup/readiness, and live application after the final authorized merge; do not infer deployment success from PR CI alone.
 
 Integration review (2026-12-07): merged local `master` at `e44c247` into `member/wes`, resolving `src/main.py` with PostgreSQL-only wiring and the certified engine/evaluation imports. All 221 checked engine, evaluation, data, migration and SQL files remain byte-identical to the pre-merge baseline. Focused verification passed: 642 unit tests, 50 owned-PostgreSQL integration tests, Ruff lint/format, mypy and shell syntax checks. Schema fingerprints are unchanged; the aggregate OpenAPI fingerprint reflects the readiness contract update. No assertions, timeouts or coverage thresholds were relaxed.
 
-Full `make test`, `make certify`, frontend E2E and deployment validation remain explicitly deferred. Authentication is now integrated locally under the subsequent 2026-12-07 request. Existing `.env.local` files with retired Redis keys need the documented configuration migration; no private configuration or existing provider was changed.
+At this integration checkpoint, full tests, certification, frontend E2E and deployment validation were deferred. The subsequent final certification below completes the local gates. Existing `.env.local` files with retired Redis keys require the documented configuration migration; this checkout was migrated during certification with a private ignored backup.
 
 ## Final Validation
 
-- [ ] Run make test and supported make certify against owned disposable infrastructure.
+- [x] Run make test and supported make certify against owned disposable infrastructure.
 - [x] Verify backend registration uniqueness/hash handling, sessions, revocation and guest/User A/User B isolation in owned PostgreSQL.
 - [x] Rehearse migration preservation and rollback guards with legacy and authentication fixture records.
-- [ ] Verify all 17 football contracts and joint frontend workflows remain compatible.
-- [ ] Reconcile documentation with implemented behavior and verify authorized deployment configuration/readiness.
+- [x] Verify all 17 football contracts and joint frontend workflows remain compatible.
+- [x] Reconcile documentation with implemented behavior and review local production configuration, image behavior and deployment risks.
+- [ ] Verify hosted TLS, credentials, provider readiness and live application under a separately authorized deployment.
 
 ## Known Limitations
 
-- Frontend authentication transport and full release certification are pending; existing anonymous saved-record callers must adopt sessions and CSRF.
+- Frontend session/CSRF transport and final local full-stack certification passed; hosted deployment remains unverified.
 - Legacy ownerless records are retained but inaccessible; no automatic claim/reassignment workflow exists.
 - Credential IP limits use the connection address, not untrusted forwarding headers; validate shared gateway capacity before release.
 - Previously hand-aligned database schemas must be inspected before migration; never stamp or delete records to bypass a mismatch.
@@ -89,4 +90,15 @@ Full `make test`, `make certify`, frontend E2E and deployment validation remain 
 
 See [architecture](architecture.md), [API reference](api.md),
 [Gold Team guide](development.md#gold-team-implementation-guide) and [testing](testing.md).
-Backend authentication is implemented locally. Frontend integration and final application certification/deployment remain pending.
+Backend/frontend authentication integration and final local application certification are complete. Hosted deployment remains pending.
+
+## December 7, 2026 — Final full-stack certification
+
+- `make test` passed 2,034 tests (five pinned-source tests intentionally reserved for certification), including lint/format, strict mypy and owned-resource cleanup.
+- Full `make certify` passed all 2,039 cases: 1,489 unit and 550 integration; no failures, errors or skips. Coverage: statements 4,991/5,139 (97.120062%); branches 1,284/1,380 (93.043478%); combined 6,275/6,519 (96.257095%), exceeding the unchanged combined 95% gate.
+- The first full certification exposed a stale pinned-source fixture that attempted an anonymous save. It now registers/logs in a real owner, preserves credentials/sessions through imports, verifies a guest restart is denied, restores the same session, and asserts the removed Redis cache is absent. All import/schema/data-preservation assertions remain. No backend application code changed.
+- Migration, 35 auth HTTP cases, five auth migration cases, all football/research contracts and PostgreSQL-only configuration passed. Production image build/smoke verified non-root execution, CA/source inclusion, private-file exclusion, health/readiness and security responses using no external database.
+- Integrated frontend passed 535 unit/component tests, 52 lifecycle/configuration checks, 11 runner-safety checks, two Compose checks, 54 normalized browser cases, five real-account browser cases and 36 default browser cases; lint, typecheck and production builds passed. Repeated runs are not additional distinct tests.
+- An external Docker Desktop update interrupted the first `make test`; an unchanged fresh run passed. All attempts remain recorded. The private local configuration's two retired Redis keys were removed with other bytes preserved and an ignored private backup; no existing database was connected or changed.
+- Reviewed migration locks/downgrade guards, shared gateway IP throttling, TLS/secrets/origin requirements and hosted timeout risks. Live deployment validation remains unchecked above; no push, master merge or deployment occurred.
+- Consolidated HTML report, exact timings, coverage XML/JSON/JUnit, screenshots and preservation receipts: sibling directory `goalstats-full-certification-2026-12-07/report.html` (local evidence, not published).

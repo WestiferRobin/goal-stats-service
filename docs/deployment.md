@@ -210,7 +210,8 @@ Do not disable TLS verification or migration guards to resolve a failed startup.
 
 Production requires `Authorization: Bearer <SERVICE_API_TOKEN>` on every method except
 GET, HEAD, and OPTIONS. Missing/incorrect credentials return 401 before domain handlers.
-Reads and health endpoints stay public; local/dev/test behavior is unchanged.
+Catalog reads and health endpoints stay public. Saved-record reads independently
+require a valid user session in every environment; the service token does not bypass this.
 
 Set these **server-only** variables in the frontend deployment:
 
@@ -244,8 +245,9 @@ After the approved changes are pushed and Render builds the selected commit:
 4. Logs must report `44 teams, 9 competitions, 348 matches verified`. Catalog teams and
    competitions endpoints must return all 44 teams and all nine editions; empty is a failure.
 5. POST JSON `{}` to `/api/v1/scenarios` without authentication: expect 401.
-   Through the authenticated frontend proxy, expect 400 validation failure. This checks
-   authentication without creating records.
+   Through the frontend proxy with a valid user session and CSRF header, expect 400
+   validation failure. A service token alone still returns 401; a missing CSRF header
+   is rejected with 403. These checks do not create records.
 6. Exercise a valid workflow through the frontend using authorized test data.
 
 Local tests/builds do not verify Render networking, provider credentials/TLS, or frontend
@@ -255,8 +257,7 @@ integration. Record the deployed commit and actual results before declaring it o
 
 SERVICE_API_TOKEN authenticates the calling application, not an end user.
 Backend user sessions, CSRF, credential limits and ownership checks are implemented.
-The frontend gateway must adopt [the authentication contract](api.md#authentication-and-saved-record-access)
-before release. Validate HTTPS/Secure cookies, trusted browser-origin handling,
+The integrated frontend gateway implements [the authentication contract](api.md#authentication-and-saved-record-access). Validate HTTPS/Secure cookies, trusted browser-origin handling,
 session forwarding, shared proxy-IP throttling and private-cache clearing in that integration.
 
 Migrations, backend ownership checks and frontend session behavior must be released
