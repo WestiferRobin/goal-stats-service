@@ -102,3 +102,10 @@ Backend/frontend authentication integration and final local application certific
 - An external Docker Desktop update interrupted the first `make test`; an unchanged fresh run passed. All attempts remain recorded. The private local configuration's two retired Redis keys were removed with other bytes preserved and an ignored private backup; no existing database was connected or changed.
 - Reviewed migration locks/downgrade guards, shared gateway IP throttling, TLS/secrets/origin requirements and hosted timeout risks. Live deployment validation remains unchecked above; no push, master merge or deployment occurred.
 - Consolidated HTML report, exact timings, coverage XML/JSON/JUnit, screenshots and preservation receipts: sibling directory `goalstats-full-certification-2026-12-07/report.html` (local evidence, not published).
+
+## December 7, 2026 — Release qualification
+
+- Verified certified baseline, fetched remote references and reviewed master divergence and teammate preservation. No release operations performed.
+- Corrected deployment documentation to require the explicit trusted frontend origin. Frontend native/Docker launchers now supply their advertised loopback origin; gateway security is unchanged.
+- Release and academic qualification remain BLOCKED on provider configuration/revision evidence, backup and isolated restore rehearsal, and final rubric deliverables (including personal reflections and Canvas requirements).
+- See [release gate](release.md). Consolidated local report: sibling `goalstats-release-readiness-2026-12-07/report.html`; original full certification evidence is preserved.

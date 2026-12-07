@@ -218,6 +218,7 @@ Set these **server-only** variables in the frontend deployment:
 ```text
 FOOTBALL_API_BASE_URL=https://YOUR-SERVICE.onrender.com
 SERVICE_API_TOKEN=<same secret as backend>
+GOALSTATS_APP_ORIGIN=https://<approved-production-domain>
 ```
 
 The frontend proxy appends `/api/v1`. Its server-side fetch helper must set the backend
@@ -232,7 +233,8 @@ headers.set('Authorization', `Bearer ${process.env.SERVICE_API_TOKEN}`);
 Never use a `NEXT_PUBLIC_` variable or expose the token to the browser. The proxy must
 enforce intended user permissions before forwarding mutations: this token authenticates
 the frontend server, not individual users. Browser calls remain same-origin through the
-proxy; no backend CORS change is required. The frontend repository is not modified here.
+proxy; no backend CORS change is required. The frontend gateway enforces the trusted browser origin and CSRF header; Flask
+remains authoritative for user identity and ownership.
 
 ## Deployment verification
 
