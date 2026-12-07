@@ -333,3 +333,19 @@ raw logs, exact counts, execution/UTC timings, coverage JSON/XML/JUnit, 40 prima
 screenshots and cleanup/source-preservation receipts. Failed diagnostic attempts remain
 in the report, including the external Docker Desktop interruption and corrected test
 setup failures. This evidence is local and is not a hosted deployment attestation.
+
+## December 7, 2026 — Frontend registration origin regression
+
+The manual `127.0.0.1:3001` failure was a frontend 403 before the request reached
+Flask. Next development normalized its request URL to `localhost`; browser Host,
+Origin and forwarding metadata used `127.0.0.1`. No backend application change or
+CORS relaxation is required. The frontend now validates both local names only in
+development, with matching Host/Origin/port and unchanged CSRF checks.
+
+Frontend `scripts/test-auth.py` verifies the actual backend/database through both
+browser names, and `scripts/test-auth-production.py` builds this runtime with
+APP_ENV=production, a matching service token and an isolated migrated PostgreSQL
+17 database behind a test HTTPS edge. Secure session cookies, registration, login,
+refresh, logout and rejected unsafe requests are verified. This is not hosted
+provider/database-TLS certification. Evidence is in the sibling
+`goalstats-registration-fix-2026-12-07/` report; existing production data is untouched.

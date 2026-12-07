@@ -109,3 +109,10 @@ Backend/frontend authentication integration and final local application certific
 - Corrected deployment documentation to require the explicit trusted frontend origin. Frontend native/Docker launchers now supply their advertised loopback origin; gateway security is unchanged.
 - Release and academic qualification remain BLOCKED on provider configuration/revision evidence, backup and isolated restore rehearsal, and final rubric deliverables (including personal reflections and Canvas requirements).
 - See [release gate](release.md). Consolidated local report: sibling `goalstats-release-readiness-2026-12-07/report.html`; original full certification evidence is preserved.
+
+## December 7, 2026 — Manual registration acceptance
+
+- Investigated browser registration rejection with the frontend: the 403 originated in the Next gateway's development origin comparison, not Flask or PostgreSQL.
+- Backend authentication/CORS/application code remains unchanged. Revalidated through actual browser/database integration and an isolated production-mode Docker runtime; see frontend regression runner and sibling `goalstats-registration-fix-2026-12-07/` evidence.
+- Keep production CSRF, ownership, service-token and cookie protections unchanged; hosted release gates remain pending.
+- Focused backend authentication unit verification: 28 passed. Production-mode runtime migration, readiness, browser authentication and Secure cookies passed against a newly owned PostgreSQL database; no backend application changes were necessary.
