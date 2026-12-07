@@ -26,13 +26,10 @@ def test_production_external_settings_are_private_and_isolated(explicit_config):
             **production_config(explicit_config),
             "DATABASE_URL": "postgresql://service:private@db.example.com/goalstats"
             "?sslmode=verify-full&sslrootcert=system",
-            "REDIS_URL": "rediss://default:private@redis.example.com:6379/0",
         }
     )
     assert settings.core.app_env == "production"
-    assert settings.redis.cache_key_prefix == "goal-stats-service:production:v1"
     assert settings.database.url.host == "db.example.com"
-    assert settings.redis.url.startswith("rediss://")
     assert TOKEN not in repr(settings) and "private" not in repr(settings)
 
 

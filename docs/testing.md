@@ -22,11 +22,10 @@ Service unit tests remain under `tests/unit/services/`, with evaluation workflow
 in `tests/unit/services/evaluation/`. Engine tests mirror `src/engine/` under
 `tests/unit/engine/` and `tests/integration/engine/`; pure prediction calculations,
 settings, and shared utilities retain their existing suites. Routers have integration
-tests, with no router unit-test category. Shared Redis resource tests live in
-`tests/unit/infra/resources/test_redis.py` and
-`tests/integration/infra/resources/test_redis.py`; no business cache is implied.
+tests, with no router unit-test category. Redis resource tests and their fixture
+plugin were removed together with the retired provider.
 
-Root `tests/conftest.py` is the only conftest and registers the eight shared fixture
+Root `tests/conftest.py` is the only conftest and registers the shared fixture
 plugins. Function-scoped service doubles and transaction probes live in
 `tests/fixtures/scenarios.py`. Database-backed catalog fixtures, scenario builders,
 CLI helpers and saved-scenario fixtures live in `tests/fixtures/historical_database.py`.
@@ -62,8 +61,7 @@ databases, and verify PostgreSQL read-only enforcement. Startup migration tests 
 
 Flask test-client integration tests cover catalog, Scenario and Prediction APIs,
 immutable prediction inputs, history, preview, historical comparisons, safe errors and
-local Swagger assets. Redis integration tests verify cache hits, contents, TTL and
-invalidation. Hypothetical tournament tests cover normalized identities, explicit ratings,
+local Swagger assets and PostgreSQL-only readiness. Hypothetical tournament tests cover normalized identities, explicit ratings,
 bracket bounds, response structure and percentage units. No prototype API is active.
 These read-only operations are checked for unchanged application records and absence
 of database-writing statements; tournament tests do not require a particular random champion.
@@ -80,13 +78,13 @@ Docker/Compose and the repository Python 3.12 `.venv`. It verifies pinned depend
 runs host Ruff lint/format and strict mypy, then executes `tests/unit` and
 `tests/integration` together in one host pytest invocation. Run `make setup` if the
 environment is missing or invalid; testing never installs packages or falls back to
-system Python. Docker runs only disposable PostgreSQL and Redis.
+system Python. Docker runs only disposable PostgreSQL.
 
-Unit tests verify isolated behavior. Integration tests exercise Flask APIs, PostgreSQL,
-Redis and component interactions. Shared fixtures own disposable resources.
+Unit tests verify isolated behavior. Integration tests exercise Flask APIs, PostgreSQL
+and component interactions. Shared fixtures own disposable resources.
 The suite includes application contracts, prediction calculations, migration/schema
 checks, startup/configuration safety, provider ownership and runner cleanup tests.
-State-changing integration tests use disposable PostgreSQL and Redis.
+State-changing integration tests use disposable PostgreSQL.
 `make certify` measures the complete Unit + Integration
 suite with a 95% combined statement-and-branch coverage requirement. `make test`
 continues to run without a coverage gate. See [certification](testing.md) for
@@ -109,9 +107,8 @@ coverage counts; it does not provision resources or run tests.
 ## Infrastructure and isolation
 
 Each run generates a unique `goal-stats-service-test-<24 hex digits>` project and fresh
-credentials for both providers. Providers use tmpfs and Docker-allocated ports bound
-only to `127.0.0.1`, with no persistent volumes. PostgreSQL has a generated user and
-password; Redis requires a separate generated password.
+PostgreSQL credentials. PostgreSQL uses tmpfs and a Docker-allocated port bound
+only to `127.0.0.1`, with no persistent volumes, and a generated user and password.
 Tests never load `.env.local` or fall back to development infrastructure.
 
 Before migrations or fixtures connect, the host verifies provider container IDs,
@@ -218,9 +215,9 @@ The shared `scripts/testing/test.sh` accepts zero arguments for test mode or exa
 ### Execution and selection
 
 All Python executes on the host: Ruff lint, Ruff formatting, strict mypy, Alembic,
-pytest and coverage reporting. Docker starts only pinned PostgreSQL and Redis images,
+pytest and coverage reporting. Docker starts only the pinned PostgreSQL image,
 with tmpfs storage and dynamically allocated `127.0.0.1` ports. Each run generates a
-unique project, session, PostgreSQL user/password and independent Redis password.
+unique project, session and PostgreSQL user/password.
 There is no Python runner image build, runner container or Flask container.
 
 The complete `tests/unit` and `tests/integration` selection runs together exactly once
@@ -258,7 +255,7 @@ Subprocess coverage is not implicitly enabled; in-process Flask CLI tests contri
 A version-3 receipt in a private owned session directory binds full container IDs,
 project/session labels, isolated network, tmpfs storage, actual loopback mappings,
 credentials and exact targets. Live Docker metadata is rechecked before owned commands
-and fixture activation. PostgreSQL identity and Redis authentication are verified
+and fixture activation. PostgreSQL identity and authentication are verified
 before running Alembic or pytest. `.env.local` is never loaded for tests.
 
 The supervisor owns each child process group, relays SIGINT/SIGTERM and waits before

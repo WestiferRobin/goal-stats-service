@@ -17,9 +17,8 @@ are labeled and do not establish prospective forecasting accuracy.
 
 ## Technology Stack
 
-Python **3.12**, Flask, Pydantic, SQLAlchemy, Alembic, PostgreSQL and Gunicorn;
-optional Redis provides bounded best-effort cache infrastructure. Versions are pinned
-in `requirements.txt`. Redis is not an implemented session store.
+Python **3.12**, Flask, Pydantic, SQLAlchemy, Alembic, PostgreSQL and Gunicorn.
+Versions are pinned in `requirements.txt`. Redis is no longer a runtime dependency.
 
 ## Architecture
 
@@ -76,7 +75,7 @@ make run
 ```
 
 Setup creates `.env.local` only if missing, prepares `.venv`/pinned dependencies and
-images, and starts nothing. Run starts local PostgreSQL/Redis, applies migrations and
+images, and starts nothing. Run starts local PostgreSQL, applies migrations and
 launches foreground host Flask. Keep existing configuration and database passwords.
 For a nondefault Python executable, use `make setup PYTHON=/path/to/python3.12` and
 the same override on subsequent lifecycle commands. Ctrl+C stops Flask; providers remain.
@@ -107,9 +106,9 @@ run sequentially. Detailed contracts are in [development and environment](docs/d
 
 ## Testing
 
-`make test` uses the prepared Python environment and owned disposable PostgreSQL/Redis,
+`make test` uses the prepared Python environment and owned disposable PostgreSQL,
 never `.env.local` or development data. It runs Ruff, formatting, mypy and unit/integration
-tests, excluding only the real pinned-source case. `make certify` includes that case,
+tests, excluding only the pinned-source cases. `make certify` includes those cases,
 requires its supported read-only source mounting environment and enforces coverage
 and cleanup. See [testing and certification](docs/testing.md).
 

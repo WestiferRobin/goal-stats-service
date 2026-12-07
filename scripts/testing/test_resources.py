@@ -14,11 +14,6 @@ PASSWORD = re.compile(r"test-[a-f0-9]{48}")
 USER = re.compile(r"test_[a-f0-9]{24}")
 SESSION_LABEL = "org.goalstats.test-session"
 ROOT = Path(__file__).resolve().parents[2]
-REDIS_COMMAND = [
-    "/bin/sh",
-    "-ec",
-    'exec redis-server --save "" --appendonly no --requirepass "$REDIS_PASSWORD"',
-]
 
 
 def docker(*args):
@@ -97,13 +92,13 @@ def private_receipt_path(path, project, *, existing=True):
 
 def validate_provider(container, project, service, password, session, user=None):
     validate_project(project)
-    target = "/var/lib/postgresql/data" if service == "postgres" else "/data"
-    port = "5432/tcp" if service == "postgres" else "6379/tcp"
+    target = "/var/lib/postgresql/data"
+    port = "5432/tcp"
     try:
         labels = container["Config"]["Labels"]
         mappings = container["NetworkSettings"]["Ports"]
         if (
-            service not in {"postgres", "redis"}
+            service != "postgres"
             or not SESSION.fullmatch(session)
             or not PASSWORD.fullmatch(password)
             or labels.get("com.docker.compose.project") != project
@@ -134,10 +129,6 @@ def validate_provider(container, project, service, password, session, user=None)
                 }.items()
             ):
                 raise ValueError
-        elif (
-            values.get("REDIS_PASSWORD") != password or container["Config"]["Cmd"] != REDIS_COMMAND
-        ):
-            raise ValueError
         return int(mappings[port][0]["HostPort"])
     except (ValueError, KeyError, TypeError, IndexError):
         raise RuntimeError(
@@ -145,9 +136,9 @@ def validate_provider(container, project, service, password, session, user=None)
         ) from None
 
 
-def inspect_providers(project, session, user, password, redis_password):
+def inspect_providers(project, session, user, password):
     identities, ports = {}, {}
-    for service, secret in (("postgres", password), ("redis", redis_password)):
+    for service, secret in (("postgres", password),):
         ids = docker(
             "ps",
             "-aq",
@@ -169,7 +160,6 @@ def inspect_providers(project, session, user, password, redis_password):
         network["Labels"].get("com.docker.compose.project") != project
         or network["Labels"].get(SESSION_LABEL) != session
         or set(network.get("Containers", {})) != set(identities.values())
-        or ports["postgres"] == ports["redis"]
     ):
         raise RuntimeError("Disposable network membership mismatch")
     return identities, ports, network["Id"]
@@ -177,10 +167,8 @@ def inspect_providers(project, session, user, password, redis_password):
 
 def issue_receipt(project, session, path):
     validate_project(project)
-    user, password, redis_password = (
-        os.environ[k] for k in ("POSTGRES_USER", "POSTGRES_PASSWORD", "REDIS_PASSWORD")
-    )
-    identities, ports, network = inspect_providers(project, session, user, password, redis_password)
+    user, password = (os.environ[k] for k in ("POSTGRES_USER", "POSTGRES_PASSWORD"))
+    identities, ports, network = inspect_providers(project, session, user, password)
     path = private_receipt_path(path, project, existing=False)
     receipt = {
         "version": 3,
@@ -190,7 +178,6 @@ def issue_receipt(project, session, path):
         "providers": identities,
         "network": network,
         "TEST_DATABASE_URL": f"postgresql+psycopg://{user}:{password}@127.0.0.1:{ports['postgres']}/goalstats_test_runtime",
-        "TEST_REDIS_URL": f"redis://:{redis_password}@127.0.0.1:{ports['redis']}/0",
     }
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, "w") as stream:

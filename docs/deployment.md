@@ -1,7 +1,7 @@
 # Backend deployment
 
 Local Make commands and Compose remain unchanged. Production uses injected environment
-variables, external PostgreSQL/Redis, and Gunicorn; it never reads `.env.local`.
+variables, external PostgreSQL, and Gunicorn; it never reads `.env.local`.
 The default Docker image serves the API. Named `runtime` and `tooling` targets remain available.
 The production build downloads only the approved immutable `results.csv`, verifies its
 SHA-256 against the manifest, and packages it at `/app/data/bootstrap/results.csv`.
@@ -16,7 +16,7 @@ from the packaged historical CSV at the frozen 2026-06-10 cutoff.
 
 ## Local Docker execution
 
-From the backend root, run `make setup` then `make deploy` with Docker running and private local configuration prepared. Deploy builds the application, starts owned PostgreSQL/Redis, applies migrations and starts Docker Flask. It does not deploy to Render or seed historical data. Stop host Flask before switching modes. `make stop` preserves the database volume. See [development](development.md) and [database imports](database.md#historical-imports).
+From the backend root, run `make setup` then `make deploy` with Docker running and private local configuration prepared. Deploy builds the application, starts owned PostgreSQL, applies migrations and starts Docker Flask. It does not deploy to Render or seed historical data. Stop host Flask before switching modes. `make stop` preserves the database volume. See [development](development.md) and [database imports](database.md#historical-imports).
 
 ## Render settings
 
@@ -31,7 +31,7 @@ From the backend root, run `make setup` then `make deploy` with Docker running a
 | Docker Command | `/bin/sh /app/scripts/deployment/start.sh --bootstrap --confirm-production` |
 | Pre-Deploy Command | Leave blank, including on Free |
 | Health check path | `/ready` |
-| Region | Near external PostgreSQL and Redis |
+| Region | Near external PostgreSQL |
 | Disk | None |
 | Auto-deploy | Off initially; manually deploy the reviewed commit |
 | Compute | Free for initial preview; paid compute for sustained availability |
@@ -52,22 +52,18 @@ Set these in Render Environment settings. Examples contain no real credentials.
 | `DATABASE_URL` | `postgresql+psycopg://goalstats_app:REPLACE_ME@db.example.com:5432/goalstats?sslmode=verify-full&sslrootcert=system` |
 | `BOOTSTRAP_EXPECT_HOST` | Exact full external database hostname from the Render database page; must equal the URL host |
 | `BOOTSTRAP_EXPECT_DATABASE` | Exact database name from the Render database page; must equal the URL database |
-| `REDIS_URL` | `rediss://default:REPLACE_ME@cache.example.com:6379/0` |
 | `SERVICE_API_TOKEN` | Random secret, at least 32 printable ASCII characters, no whitespace |
-| `CACHE_KEY_PREFIX` | `goal-stats-service:production:v1` (also the production default) |
-| `CACHE_TTL_SECONDS` | `300` |
 | `OPENAPI_ENABLED` | `false` |
 | `LOG_LEVEL` | `INFO` |
 | `FLASK_SKIP_DOTENV` | `1` |
 
 Let Render supply `PORT` (normally `10000`); Gunicorn and Docker health checks use it,
-with fallback `8000`. Do not set local `APP_PORT`, `HOST_APP_PORT`, `POSTGRES_PORT`, or
-`REDIS_PORT`. `API_FOOTBALL_KEY` is unnecessary for the current API.
+with fallback `8000`. Do not set local `APP_PORT`, `HOST_APP_PORT`, or `POSTGRES_PORT`. `API_FOOTBALL_KEY` is unnecessary for the current API.
 
 Generate the token privately: `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
 Store it in deployment secrets, never source control or browser configuration. Production
-startup and the migration CLI reject a missing/invalid token. Redis may be omitted;
-the API then uses its existing degraded readiness policy.
+startup and the migration CLI reject a missing/invalid token. Redis and its cache
+environment variables are no longer used; readiness depends on PostgreSQL and schema.
 
 URL-encode provider credentials. PostgreSQL accepts `postgresql://` and
 `postgresql+psycopg://`, not `postgres://`, with only supported TLS query parameters.
@@ -80,8 +76,7 @@ with nonexistent paths. HTTPS source downloads use Python's separate OpenSSL lib
 so a successful download alone does not prove libpq can find its trusted roots.
 
 For a private CA, mount a secret certificate and replace `sslrootcert=system` with its
-absolute readable path, such as `/etc/secrets/postgres-ca.pem`. Redis accepts `redis://`
-and `rediss://` without query parameters; use TLS for external connections. Allow Render
+absolute readable path, such as `/etc/secrets/postgres-ca.pem`. Allow Render
 through provider firewalls and check provider connection limits.
 
 **Use Render PostgreSQL's external URL for bootstrap**, including its full hostname.
@@ -160,7 +155,7 @@ Enrichment writes are also locked. Missing/corrupt FIFA evidence fails before mi
 an enrichment conflict rolls back any migrations or historical inserts from that startup.
 Allow time for rating computation before the listener starts; the run is synchronous.
 Old instances may serve reads during deployment, so schema changes must remain compatible.
-Gunicorn never starts on failure. `/ready` retains its database/schema and Redis policy;
+Gunicorn never starts on failure. `/ready` checks database/schema readiness;
 the detailed historical verification runs at each bootstrap, not on every health probe.
 
 Without startup arguments the image only serves; `--migrate` remains available for
@@ -243,9 +238,8 @@ After the approved changes are pushed and Render builds the selected commit:
 
 1. Logs must show Gunicorn listening on `0.0.0.0:<PORT>` without worker boot errors.
 2. `curl -i https://YOUR-SERVICE.onrender.com/health` must return `200 Healthy`.
-3. `curl -i https://YOUR-SERVICE.onrender.com/ready` must return `200 Healthy`, or
-   `200 Degraded` for Redis unavailability. Database/schema failure returns 503.
-   Docker and Render accept both successful readiness states.
+3. `curl -i https://YOUR-SERVICE.onrender.com/ready` must return `200 Healthy`.
+   Database/schema failure returns `503 Unhealthy`.
 4. Logs must report `44 teams, 9 competitions, 348 matches verified`. Catalog teams and
    competitions endpoints must return all 44 teams and all nine editions; empty is a failure.
 5. POST JSON `{}` to `/api/v1/scenarios` without authentication: expect 401.

@@ -22,21 +22,20 @@ from test_resources import (
 
 
 def validate_receipt(data, env, session):
-    """Validate target constraints before any live inspection or provider connection."""
+    """Validate the PostgreSQL test receipt before provider connection."""
     try:
         project = data["project"]
         validate_project(project)
         database = urlsplit(data["TEST_DATABASE_URL"])
-        redis = urlsplit(data["TEST_REDIS_URL"])
+
         if (
             data["version"] != 3
             or env.get("TEST_PROJECT") != project
             or not SESSION.fullmatch(data["session"])
             or session != data["session"]
             or env.get("TEST_SESSION") != session
-            or set(data["providers"]) != {"postgres", "redis"}
-            or any(not re.fullmatch(r"[a-f0-9]{64}", v) for v in data["providers"].values())
-            or len(set(data["providers"].values())) != 2
+            or set(data["providers"]) != {"postgres"}
+            or any(not re.fullmatch(r"[a-f0-9]{64}", value) for value in data["providers"].values())
             or not re.fullmatch(r"[a-f0-9]{64}", data["network"])
             or database.scheme != "postgresql+psycopg"
             or database.hostname != "127.0.0.1"
@@ -46,28 +45,12 @@ def validate_receipt(data, env, session):
             or database.path != "/goalstats_test_runtime"
             or database.query
             or database.fragment
-            or redis.scheme != "redis"
-            or redis.hostname != "127.0.0.1"
-            or not 1 <= (redis.port or 0) <= 65535
-            or redis.port == database.port
-            or redis.username != ""
-            or not PASSWORD.fullmatch(redis.password or "")
-            or redis.password == database.password
-            or redis.path != "/0"
-            or redis.query
-            or redis.fragment
             or any(
-                env.get(key) != data[source]
-                for key, source in (
-                    ("TEST_DATABASE_URL", "TEST_DATABASE_URL"),
-                    ("DATABASE_URL", "TEST_DATABASE_URL"),
-                    ("TEST_REDIS_URL", "TEST_REDIS_URL"),
-                    ("REDIS_URL", "TEST_REDIS_URL"),
-                )
+                env.get(key) != data["TEST_DATABASE_URL"]
+                for key in ("TEST_DATABASE_URL", "DATABASE_URL")
             )
             or env.get("APP_ENV") != "test"
             or env.get("TEST_DATABASE_DISPOSABLE") != "1"
-            or env.get("TEST_REDIS_DISPOSABLE") != "1"
         ):
             raise ValueError
     except (ValueError, KeyError, TypeError, RuntimeError):
@@ -79,15 +62,10 @@ def receipt_environment(data, environ):
     env.update(
         APP_ENV="test",
         TEST_DATABASE_DISPOSABLE="1",
-        TEST_REDIS_DISPOSABLE="1",
         DATABASE_URL=data["TEST_DATABASE_URL"],
         TEST_DATABASE_URL=data["TEST_DATABASE_URL"],
-        REDIS_URL=data["TEST_REDIS_URL"],
-        TEST_REDIS_URL=data["TEST_REDIS_URL"],
-        CACHE_KEY_PREFIX="goal-stats-service:test:v1",
         OPENAPI_ENABLED="true",
         LOG_LEVEL="INFO",
-        CACHE_TTL_SECONDS="300",
     )
     return env
 
@@ -104,27 +82,39 @@ def load_receipt(env):
 
 def verify_test_providers(environ=None):
     env = os.environ if environ is None else environ
+
     try:
         if Path(sys.prefix) != ROOT / ".venv" or sys.version_info[:2] != (3, 12):
             raise RuntimeError("Repository Python 3.12 required")
+
         data = load_receipt(env)
         validate_receipt(data, env, env["TEST_SESSION"])
-        database, redis = urlsplit(data["TEST_DATABASE_URL"]), urlsplit(data["TEST_REDIS_URL"])
+        database = urlsplit(data["TEST_DATABASE_URL"])
+
         identities, ports, network = inspect_providers(
-            data["project"], data["session"], database.username, database.password, redis.password
+            data["project"],
+            data["session"],
+            database.username,
+            database.password,
         )
+
         if (
             identities != data["providers"]
             or network != data["network"]
-            or ports
-            != {
-                "postgres": database.port,
-                "redis": redis.port,
-            }
+            or ports != {"postgres": database.port}
         ):
             raise RuntimeError("Live provider identity changed")
+
         return data
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RuntimeError,
+        subprocess.SubprocessError,
+    ):
         raise RuntimeError(
             "Unverified TEST providers: use make test with its owned host receipt"
         ) from None
@@ -138,28 +128,27 @@ def owned_test_config(environ=None):
 
 
 def authenticate(env):
-    """Prove the verified endpoints accept this session's credentials before commands."""
-    from redis import Redis
+    """Prove the verified PostgreSQL endpoint accepts its credentials."""
     from sqlalchemy import create_engine, text
 
     engine = create_engine(env["DATABASE_URL"], connect_args={"connect_timeout": 5})
-    client = Redis.from_url(env["REDIS_URL"], socket_connect_timeout=5, socket_timeout=5)
+
     try:
         with engine.connect() as connection:
             identity = connection.execute(text("SELECT current_database(), current_user")).one()
+
             if tuple(identity) != (
                 "goalstats_test_runtime",
                 urlsplit(env["DATABASE_URL"]).username,
             ):
                 raise RuntimeError("Database identity mismatch")
-        if client.ping() is not True:
-            raise RuntimeError("Redis authentication failed")
+
     except Exception:
         raise RuntimeError(
             "Disposable provider authentication failed (credentials omitted)"
         ) from None
+
     finally:
-        client.close()
         engine.dispose()
 
 
@@ -255,10 +244,7 @@ def main():
     if sys.argv[1] == "owned":
         data = load_receipt(env)
         # Never silently replace inherited URLs, even through the internal entry point.
-        if any(
-            key in env
-            for key in ("DATABASE_URL", "REDIS_URL", "TEST_DATABASE_URL", "TEST_REDIS_URL")
-        ):
+        if any(key in env for key in ("DATABASE_URL", "TEST_DATABASE_URL")):
             raise RuntimeError("Inherited provider URLs refused")
         env = receipt_environment(data, env)
         verify_test_providers(env)

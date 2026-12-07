@@ -1,7 +1,7 @@
 # Backend development
 
-`make run` runs host Flask with Docker PostgreSQL/Redis.
-`make deploy` runs Flask and both providers in Docker, locally only.
+`make run` runs host Flask with Docker PostgreSQL.
+`make deploy` runs Flask and PostgreSQL in Docker, locally only.
 Both use one `.env.local`, one database, the same migrations and football data.
 
 Local Docker requires the approved, Git-tracked CSV at
@@ -39,7 +39,7 @@ working directory. Breakpoints work in the single host process. Do not configure
 env file. To prepare the database for initial IDE use or after migrations change, run
 `make run`, stop Flask, then IDE Run. For a prepared database, use `make infra` then IDE Run.
 IDE pytest discovery and debugging select provider-free unit tests. Use `make test` for
-integration tests with host pytest using owned disposable Docker PostgreSQL and Redis infrastructure.
+integration tests with host pytest using owned disposable Docker PostgreSQL infrastructure.
 
 ## Switching and stopping
 
@@ -50,7 +50,7 @@ integration tests with host pytest using owned disposable Docker PostgreSQL and 
 
 Occupied ports produce an error; no arbitrary process is killed. Commands must run
 sequentially. `make stop` does not manage host processes; any remaining host Flask loses
-its database/cache connections. Redis is intentionally ephemeral; PostgreSQL persists.
+its database connections. PostgreSQL data persists.
 
 ## Internal ownership
 
@@ -67,7 +67,7 @@ Startup does not import prototype or historical datasets.
 ## Troubleshooting
 
 Prerequisite and configuration errors come from `local.sh` and `python_environment.py`.
-Direct startup checks PostgreSQL connectivity and Redis availability in `main.py`;
+Direct startup checks PostgreSQL connectivity and schema readiness in `main.py`;
 integration tests verify schema readiness and SQLAlchemy metadata against disposable
 PostgreSQL. Errors omit
 credentials. If authentication fails, restore the original `.env.local` password: changing
@@ -78,7 +78,7 @@ Ctrl-C or IDE Stop; inspect any other port owner before changing `APP_PORT`.
 ## Verification
 
 Run `make test` for Ruff lint/format checks, strict mypy, unit and integration tests,
-and maintained tooling/resource-ownership tests. PostgreSQL and Redis are disposable;
+and maintained tooling/resource-ownership tests. Test PostgreSQL is disposable;
 tests never fall back to development providers. Conflicting inherited target settings
 are rejected. See [testing and ownership](testing.md).
 
@@ -211,26 +211,28 @@ and [frontend TODO](https://github.com/WestiferRobin/goal-stats-app/blob/master/
 `.env.example` is committed documentation. `.env.local` is the only persistent
 developer configuration and is ignored by Git. `make setup` copies the example only
 when `.env.local` does not exist; it never overwrites developer values.
+After upgrading from the Redis-backed setup, remove obsolete `REDIS_PORT` and
+`CACHE_TTL_SECONDS` entries from the existing file while preserving all other values,
+especially `POSTGRES_PASSWORD`. Unsupported keys fail closed; setup does not silently
+rewrite private configuration. Retired local Redis containers, if any, require a
+separate ownership review before cleanup; this integration does not remove them.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `APP_PORT` | `5100` | API host port |
 | `POSTGRES_PORT` | `55432` | PostgreSQL host port |
-| `REDIS_PORT` | `56379` | Redis host port |
 | `POSTGRES_PASSWORD` | local-only value | Local database credential |
 | `OPENAPI_ENABLED` | `true` | Enables Swagger/OpenAPI |
 | `LOG_LEVEL` | `INFO` | Backend logging level |
-| `CACHE_TTL_SECONDS` | `300` | Cache lifetime |
 | `API_FOOTBALL_KEY` | empty | Optional live-data provider key |
 
 Tests generate ephemeral credentials and ownership state. They do not use
 `.env.local`, never load `.env.test`, and cannot target development providers.
 Internal container URLs are derived automatically.
 
-Host Flask derives PostgreSQL at `127.0.0.1:POSTGRES_PORT` and Redis at
-`127.0.0.1:REDIS_PORT/0`. Docker Flask uses `postgres:5432` and `redis:6379/0`.
-Both use database `goal_stats_service_local`, user `goalstats`, the existing password,
-and cache namespace `goal-stats-service:local:v1`. `APP_PORT` defaults to 5100 in both.
+Host Flask derives PostgreSQL at `127.0.0.1:POSTGRES_PORT`. Docker Flask uses
+`postgres:5432`. Both use database `goal_stats_service_local`, user `goalstats`,
+and the existing password. `APP_PORT` defaults to 5100 in both.
 Direct startup supplies `API_FOOTBALL_KEY` to the provider without logging it.
 
 The file must be a private regular file owned by the user (mode 600 on POSIX), not a
@@ -240,7 +242,7 @@ Passwords use letters, digits, underscores, and hyphens; existing credentials ar
 rotated. Other values accept letters/digits and `_./:@+-`. Invalid values fail without
 being printed. Setup validates existing configuration without rewriting it.
 
-Conflicting inherited ports, credentials, API key, policy, `DATABASE_URL`, `REDIS_URL`,
+Conflicting inherited ports, credentials, API key, policy, `DATABASE_URL`,
 `APP_ENV`, or `HOST_APP_PORT` are rejected. Remove such exports and use `.env.local`.
 No public ENV selector or second persistent environment file exists. Direct Python
 startup loads configuration explicitly; imports/factory/test settings remain independent.
@@ -252,7 +254,7 @@ Run commands from the repository root, sequentially.
 | Command | Contract |
 | --- | --- |
 | `make setup` | Check Docker/Compose/Make/Python 3.12, preserve/create `.env.local`, prepare `.venv` and images; start nothing |
-| `make infra` | Stop owned Docker Flask; start/wait for PostgreSQL and Redis only |
+| `make infra` | Stop owned Docker Flask; start/wait for PostgreSQL only |
 | `make run` | Validate host setup; stop owned Docker Flask; prepare database; run foreground host Flask |
 | `make deploy` | Deploy the complete backend locally in Docker. No cloud deployment. |
 | `make seed DATASET=… DRY=true` | Preview approved historical imports; omit DRY or use false to write. |

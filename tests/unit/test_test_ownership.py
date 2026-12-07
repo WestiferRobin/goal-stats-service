@@ -20,20 +20,16 @@ def receipt():
         "project": project,
         "session": "e" * 48,
         "network": "f" * 64,
-        "providers": {"postgres": "c" * 64, "redis": "d" * 64},
+        "providers": {"postgres": "c" * 64},
         "TEST_DATABASE_URL": database,
-        "TEST_REDIS_URL": "redis://:test-" + "d" * 48 + "@127.0.0.1:49152/0",
     }
     env = {
         "TEST_PROJECT": project,
         "APP_ENV": "test",
         "TEST_SESSION": data["session"],
         "TEST_DATABASE_DISPOSABLE": "1",
-        "TEST_REDIS_DISPOSABLE": "1",
         "DATABASE_URL": database,
-        "REDIS_URL": data["TEST_REDIS_URL"],
         "TEST_DATABASE_URL": database,
-        "TEST_REDIS_URL": data["TEST_REDIS_URL"],
     }
     return data, env
 
@@ -54,7 +50,6 @@ def test_valid_receipt(receipt):
             "TEST_DATABASE_URL",
             "postgresql+psycopg://goalstats:private@postgres:5432/goal_stats_service_local",
         ),
-        ("TEST_REDIS_URL", "redis://prizm-redis:6379/0"),
     ],
 )
 def test_invalid_receipt(receipt, key, value):
@@ -65,10 +60,7 @@ def test_invalid_receipt(receipt, key, value):
     assert "private" not in str(error.value)
 
 
-@pytest.mark.parametrize(
-    "field",
-    ["TEST_PROJECT", "APP_ENV", "DATABASE_URL", "REDIS_URL", "TEST_DATABASE_URL", "TEST_REDIS_URL"],
-)
+@pytest.mark.parametrize("field", ["TEST_PROJECT", "APP_ENV", "DATABASE_URL", "TEST_DATABASE_URL"])
 def test_conflicting_environment(receipt, field):
     data, env = receipt
     env[field] = "conflicting-secret"
@@ -246,26 +238,6 @@ def test_invalid_host_port_mappings(provider, receipt, mapping):
         )
 
 
-def test_redis_authentication_configuration(provider, receipt):
-    from test_resources import REDIS_COMMAND
-
-    data, _ = receipt
-    provider["Config"]["Labels"]["com.docker.compose.service"] = "redis"
-    provider["Config"]["Cmd"] = REDIS_COMMAND
-    provider["Config"]["Env"] = ["REDIS_PASSWORD=test-" + "d" * 48]
-    provider["HostConfig"]["Tmpfs"] = {"/data": ""}
-    provider["NetworkSettings"]["Ports"] = {
-        "6379/tcp": [{"HostIp": "127.0.0.1", "HostPort": "49152"}]
-    }
-    assert (
-        validate_provider(provider, data["project"], "redis", "test-" + "d" * 48, data["session"])
-        == 49152
-    )
-    provider["Config"]["Env"] = []
-    with pytest.raises(RuntimeError):
-        validate_provider(provider, data["project"], "redis", "test-" + "d" * 48, data["session"])
-
-
 @pytest.fixture
 def private_receipt(tmp_path, monkeypatch, receipt):
     import json
@@ -322,7 +294,7 @@ def test_host_fixture_reinspects_live_identity(private_receipt, monkeypatch):
 
     def inspect(*args):
         calls.append(args)
-        return data["providers"], {"postgres": 49151, "redis": 49152}, data["network"]
+        return data["providers"], {"postgres": 49151}, data["network"]
 
     monkeypatch.setattr(ownership, "inspect_providers", inspect)
     assert ownership.owned_test_config(env) == env

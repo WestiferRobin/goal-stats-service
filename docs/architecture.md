@@ -26,7 +26,7 @@ Browser → Next.js gateway → Flask blueprint → Pydantic request schema
 
 - models/: One declarative Base, relational keys/checks/indexes; database enforcement complements request validation
 
-- infra/resources/: App-owned engine/session factory and optional Redis resource; bounded failure/cleanup behavior
+- infra/resources/: App-owned database engine/session factory; bounded failure/cleanup behavior
 
 - settings/: Typed concern-specific configuration; explicit local/application loading, no process-wide dotenv mutation
 
@@ -75,18 +75,17 @@ clients must reconcile uncertain writes rather than automatically repeat them.
 Simulation/evaluation likewise avoid holding database connections through computation.
 These boundaries protect integrity and reproducibility without long-running locks.
 
-## Redis and readiness
+## Database and readiness
 
 PostgreSQL remains authoritative. No normalized entity cache is currently required:
 mutable scenario reads must be current, and predictions already store their outputs.
-RedisCache is optional, bounded best-effort infrastructure; failures produce fallback
-and deletion failure can leave an entry until TTL. It is not a reliable session or
-revocation store. Add caching only for demonstrated demand with explicit invalidation.
+Redis infrastructure has been removed. Add caching only for demonstrated demand
+with explicit invalidation; no cache or session store is introduced by this removal.
 
 `/health` is provider-independent liveness. `/ready` verifies database identity and
 exact migration head, then reads selected models (including ranking releases/rating
-runs); it is not exhaustive constraint/index validation. Redis failure permits
-`200 Degraded`; database/schema failure returns 503. Real migration/schema tests
+runs); it is not exhaustive constraint/index validation. Readiness returns
+`200 Healthy` or `503 Unhealthy` for database/schema failure. Real migration/schema tests
 supply the stronger integrity checks. Engines are constructed lazily, not connected
 or migrated merely by importing application modules.
 
@@ -121,7 +120,7 @@ src/
 ├── routers/, schemas/       # HTTP and validation
 ├── services/                # Business rules and transactions
 ├── infra/repositories/      # Queries and persistence
-├── infra/resources/         # Database and optional Redis resources
+├── infra/resources/         # Database resources
 ├── models/                  # SQLAlchemy schema
 ├── settings/, exceptions/   # Configuration and safe failures
 └── engine/                  # Calculations, experimental models and approved evidence

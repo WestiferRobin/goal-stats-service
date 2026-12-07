@@ -65,7 +65,7 @@ def test_infra_stops_only_owned_app_and_starts_only_providers(workflow):
     assert [c[8:] for c in docker] == [
         ["config", "--quiet"],
         ["stop", "app"],
-        ["up", "-d", "--wait", "--wait-timeout", "90", "postgres", "redis"],
+        ["up", "-d", "--wait", "--wait-timeout", "90", "postgres"],
     ]
 
 
@@ -76,7 +76,7 @@ def test_preparation_precedes_flask(workflow, action):
     assert result.returncode == 0, result.stderr
     events = commands(calls)
     migration = next(i for i, c in enumerate(events) if c.endswith("alembic upgrade head"))
-    providers = next(i for i, c in enumerate(events) if c.endswith("90 postgres redis"))
+    providers = next(i for i, c in enumerate(events) if c.endswith("90 postgres"))
     assert providers < migration < len(events) - 1
     assert not any("import-football" in c for c in events)
     if action == "run":
@@ -110,7 +110,7 @@ def test_port_failure_prevents_build_and_start(workflow, action):
         "python_environment.py config",
         "python_environment.py verify",
         "alembic upgrade head",
-        "90 postgres redis",
+        "90 postgres",
     ],
 )
 def test_run_failure_never_launches_host(workflow, failure):
@@ -182,7 +182,7 @@ def test_missing_environment_fails_before_docker_mutation(workflow, action):
     assert not any(word in c for c in calls for word in ("up", "down", "run", "stop", "build"))
 
 
-@pytest.mark.parametrize("failure", ["90 postgres redis", "alembic upgrade head"])
+@pytest.mark.parametrize("failure", ["90 postgres", "alembic upgrade head"])
 def test_deploy_failure_prevents_flask_start(workflow, failure):
     run, _ = workflow
     result, calls = run("deploy", FAIL=failure)

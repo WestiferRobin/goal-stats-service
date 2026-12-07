@@ -182,7 +182,7 @@ Seed checks prepared-image compatibility and mounts only that input directory re
 It never builds/pulls images, starts dependencies, applies migrations or resets data.
 The local app service uses `pull_policy: never`, supported by Compose 2.22.0 and
 newer, instead of the newer `compose run --pull` option. Explicit setup/deploy
-builds and PostgreSQL/Redis image pulls remain unchanged.
+builds and PostgreSQL image pulls remain unchanged.
 It uses canonical local configuration and verifies the connected PostgreSQL identity
 and Alembic revision through the existing importer. Unsupported Compose overrides fail.
 

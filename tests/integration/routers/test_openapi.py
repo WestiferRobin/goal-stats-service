@@ -61,7 +61,7 @@ def test_evaluation_addition_preserves_original_openapi_contract(app):
     spec["tags"] = [tag for tag in spec["tags"] if tag["name"] != "evaluation"]
     assert (
         hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        == "4d708c52faa32562e97536985588f1080f1fe02aac6715408b026c1eb24c45fc"
+        == "60d7c1c8d26790c99f563d47e8b03a8977c858d3621b2c7b558cf53df22f63af"
     )
 
 
@@ -245,7 +245,7 @@ def test_infra_documents_plain_text_readiness_states(app):
     paths = app.test_client().get("/swagger/v1/swagger.json").json["paths"]
     for path, responses in {
         "/health": {"200": ["Healthy"]},
-        "/ready": {"200": ["Healthy", "Degraded"], "503": ["Unhealthy"]},
+        "/ready": {"200": ["Healthy"], "503": ["Unhealthy"]},
     }.items():
         operation = paths[path]["get"]
         assert operation["tags"] == ["infra"]
