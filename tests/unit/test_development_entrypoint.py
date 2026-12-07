@@ -129,14 +129,12 @@ def test_literal_values_are_not_evaluated_or_interpolated(host_file):
 
 def test_file_policy_and_custom_ports(host_file):
     with host_file.open("a") as stream:
-        stream.write("APP_PORT=5400\nPOSTGRES_PORT=55433\nREDIS_PORT=56380\nLOG_LEVEL=WARNING\n")
+        stream.write("APP_PORT=5400\nPOSTGRES_PORT=55433\nLOG_LEVEL=WARNING\n")
     config = host.load_local({})
     assert config.core.host_app_port == 5400
     assert config.database.url.port == 55433
-    assert config.redis.url == "redis://127.0.0.1:56380/0"
     assert config.core.openapi_enabled is True
     assert config.core.log_level == "WARNING"
-    assert config.redis.cache_key_prefix == "goal-stats-service:local:v1"
 
 
 @pytest.mark.parametrize(
@@ -145,10 +143,6 @@ def test_file_policy_and_custom_ports(host_file):
         ("DATABASE_URL", ""),
         ("DATABASE_URL", "secret"),
         ("DATABASE_URL", "postgresql://u:secret@remote/db"),
-        ("REDIS_URL", "secret"),
-        ("REDIS_URL", "redis://remote/0"),
-        ("CACHE_KEY_PREFIX", "?"),
-        ("CACHE_TTL_SECONDS", "0"),
         ("OPENAPI_ENABLED", "maybe"),
         ("LOG_LEVEL", "secret"),
         *[("HOST_APP_PORT", v) for v in ("0", "65536", "-1", "", "５３００", "abc")],
@@ -176,19 +170,19 @@ def test_occupied_app_port_is_actionable(monkeypatch):
 
 @pytest.fixture
 def diagnostic_app():
-    db, cache, settings = Mock(), Mock(), Mock(redis=Mock(cache_key_prefix="unit"))
+    db = Mock()
+    settings = Mock()
     app = Mock(
         extensions={
             "goalstats_database": db,
-            "goalstats_cache": cache,
             "goalstats_settings": settings,
         }
     )
-    return app, db, cache
+    return app, db
 
 
 def test_postgres_unavailable_is_redacted(diagnostic_app):
-    app, db, _ = diagnostic_app
+    app, db = diagnostic_app
     db.engine.connect.side_effect = OperationalError("secret", {}, Exception("password"))
     with pytest.raises(ConfigurationError, match="LOCAL PostgreSQL is unavailable") as exc:
         main._diagnose_providers(app)
@@ -196,16 +190,18 @@ def test_postgres_unavailable_is_redacted(diagnostic_app):
     db.dispose.assert_called_once()
 
 
-def test_unmigrated_database_and_redis_outage_only_warn(diagnostic_app, monkeypatch):
-    app, db, cache = diagnostic_app
+def test_unmigrated_database_only_warns(diagnostic_app, monkeypatch):
+    app, db = diagnostic_app
     db.engine.connect.return_value.__enter__ = Mock()
     db.engine.connect.return_value.__exit__ = Mock(return_value=False)
+
     monkeypatch.setattr(main, "is_ready", lambda _: False)
-    cache.ready.return_value = False
+
     main._diagnose_providers(app)
+
     messages = [call.args[0] for call in app.logger.warning.call_args_list]
-    assert any("make run or make deploy" in m for m in messages)
-    assert any("database fallback" in m for m in messages)
+
+    assert any("make run or make deploy" in message for message in messages)
 
 
 def test_import_and_factory_never_read_host_file(monkeypatch):
@@ -238,7 +234,6 @@ def test_provider_key_propagates_only_at_direct_startup(host_file, monkeypatch):
     [
         ("APP_PORT", "5400"),
         ("POSTGRES_PORT", "55433"),
-        ("REDIS_PORT", "56380"),
         ("API_FOOTBALL_KEY", "other-key"),
         ("FLASK_DEBUG", "1"),
     ],
@@ -252,7 +247,7 @@ def test_public_port_check_never_kills_listener(host_file, monkeypatch):
     socket = MagicMock()
     socket.return_value.__enter__.return_value.bind.side_effect = OSError("occupied")
     monkeypatch.setattr(host.socket, "socket", socket)
-    with pytest.raises(ConfigurationError, match="Stop host Flask with Ctrl-C or IDE Stop"):
+    with pytest.raises(ConfigurationError, match="Application port 5100 is occupied"):
         host.check_local_port()
 
 
@@ -265,7 +260,7 @@ def test_real_listener_is_refused_even_with_address_reuse(host_file):
         listener.listen()
         port = listener.getsockname()[1]
         with host_file.open("a") as stream:
-            stream.write(f"APP_PORT={port}\nPOSTGRES_PORT=1\nREDIS_PORT=2\n")
+            stream.write(f"APP_PORT={port}\nPOSTGRES_PORT=1\n")
         with pytest.raises(ConfigurationError, match="occupied"):
             host.check_local_port()
         with pytest.raises(ConfigurationError, match="unavailable"):

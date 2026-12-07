@@ -48,8 +48,8 @@ validate_config() {
 }
 
 providers() {
-  step 'Starting PostgreSQL and Redis'
-  "${compose[@]}" up -d --wait --wait-timeout 90 postgres redis
+  step 'Starting PostgreSQL'
+  "${compose[@]}" up -d --wait --wait-timeout 90 postgres
 }
 
 prepare_database() {
@@ -192,8 +192,8 @@ case "$action" in
     printf '%s\n' \
       'GoalStats backend — one configuration and database' \
       '  make setup   Prepare Python 3.12 .venv, configuration, and Docker images; start nothing' \
-      '  make infra   PostgreSQL + Redis only; stop this project Docker Flask' \
-      '  make run     Host Flask + Docker PostgreSQL/Redis; foreground development' \
+      '  make infra   PostgreSQL only; stop this project Docker Flask' \
+      '  make run     Host Flask + Docker PostgreSQL; foreground development' \
       '  make deploy  Deploy the complete backend locally in Docker. No cloud deployment.' \
       '  make seed    Import approved history; DATASET required, DRY=true|false (default false)' \
       '  make test    Run host lint, format, types, and Unit + Integration tests' \
@@ -212,7 +212,7 @@ case "$action" in
     "$python" scripts/development/python_environment.py bootstrap
     build_app
     docker build --target tooling -t goal-stats-service:tooling .
-    "${compose[@]}" pull postgres redis
+    "${compose[@]}" pull postgres
     echo 'Setup complete; no services started. Next: make run (host), make deploy (Docker), or make infra.'
     ;;
   infra|run|deploy)
@@ -234,7 +234,7 @@ case "$action" in
     fi
     if [[ "$action" == infra ]]; then
       providers
-      echo 'PostgreSQL and Redis ready; no Flask started.'
+      echo 'PostgreSQL ready; no Flask started.'
       exit 0
     fi
     build_app
