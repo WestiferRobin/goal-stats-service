@@ -97,12 +97,19 @@ construction does not migrate or seed; local lifecycle commands prepare schema,
 and explicit production migration/bootstrap modes have their own guards.
 See [environment](development.md), [development](development.md) and [Render](deployment.md).
 
-Production Flask currently checks SERVICE_API_TOKEN on non-GET/HEAD/OPTIONS requests.
-Next supplies this credential server-side. It identifies the service, not an end
-user: saved reads/writes are currently shared. No user session, credential hashing,
-owner-scoped authorization or private-cache lifecycle is implemented. The
-[Gold Team guide](development.md#gold-team-implementation-guide) describes remaining
-requirements without treating proposed contracts as approved.
+Production Flask checks SERVICE_API_TOKEN on non-GET/HEAD/OPTIONS requests.
+The gateway supplies this credential server-side; it never grants an end-user identity.
+Flask independently verifies opaque PostgreSQL sessions and passes the actor explicitly
+through saved-record services into owner-filtered repository queries. Filters precede
+pagination; predictions inherit authorization from their scenario. Null owners are
+preserved and inaccessible, with no automatic claiming or reassignment.
+
+Authentication uses salted scrypt hashes, SHA-256 digests of random session tokens,
+24-hour expiration, login rotation and server-side logout revocation. PostgreSQL atomic
+upserts enforce credential limits across workers before password verification. CSRF
+requires a custom header plus browser origin/Fetch Metadata checks, without CORS grants.
+Auth and saved-record responses are private (`Cache-Control: no-store`, `Vary: Cookie`).
+See [API policies](api.md#authentication-and-saved-record-access) for limits and gateway duties.
 
 ## Testing rationale
 

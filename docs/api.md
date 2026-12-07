@@ -26,6 +26,55 @@ three optional Swagger route rules. There is no parallel prototype API.
 | POST | `/competitions/simulate` | Hypothetical caller-ordered knockout bracket |
 | POST | `/evaluations/backtests` | Read-only historical evaluation with approved evidence/model selection |
 
+## Authentication and saved-record access
+
+| Method | Path | Behavior |
+|---|---|---|
+| POST | `/auth/register` | `{email,password}`; 201 public user; does not log in; duplicate normalized email 409 |
+| POST | `/auth/login` | `{email,password}`; 200 public user and session cookie; invalid credentials 401 |
+| GET | `/auth/me` | 200 public user or 401 for absent/invalid/expired session |
+| POST | `/auth/logout` | Revoke presented session, clear cookie; repeated logout returns 200 |
+
+Email is trimmed/lowercased and limited to 254 characters. Registration passwords
+contain 15–128 characters, without trimming; login accepts 1–128 characters.
+Passwords use salted `scrypt:32768:8:1`; responses contain only user_id, email and
+created_at, never hashes or session tokens. Validation errors use the existing safe
+problem-details contract (400). Auth request bodies are limited to 16 KiB.
+
+`goalstats_session` is host-only, HttpOnly, SameSite=Lax, Path=/api/v1, Secure in
+production, with Max-Age=86400. Random 256-bit tokens are stored only as SHA-256
+hashes in PostgreSQL. Login replaces/revokes the presented session; sessions expire
+24 hours after creation without sliding renewal. Logout deletes server state. Login/logout
+clear the retired `/api/v1/auth` cookie so it cannot shadow the API-wide cookie.
+Auth and saved-record responses use `Cache-Control: no-store` and `Vary: Cookie`.
+
+Unsafe auth and saved-record requests require `X-GoalStats-CSRF: 1`. A supplied
+Origin must exactly match the backend request origin; cross-site Fetch Metadata is
+rejected (403). No cross-origin CORS permissions are granted, so browser requests
+with the required custom header cannot bypass preflight. Non-browser clients may
+omit Origin but must still send the header. A frontend gateway must validate its
+browser Origin/Fetch Metadata before forwarding, transport the session cookie, and
+supply the custom header; it must not blindly strip or rewrite unvalidated origins.
+Frontend changes are not part of this backend integration.
+
+Registration and login each allow 10 attempts per normalized account and 100 per
+connection IP per fixed 15-minute window, counting success and failure. Atomic
+PostgreSQL counters work across workers and return 429 with Retry-After. Raw account
+and IP strings are not stored in counters. Forwarded-IP headers are not trusted;
+a reverse proxy shares the connection-IP budget, so proxy topology and these limits
+must be validated before release. A database failure fails closed.
+
+All saved scenario/prediction operations require a verified user (401 otherwise).
+Lists filter by owner before pagination; direct access to another user's or an
+ownerless record returns 404, including generation/history and PATCH. Clients cannot
+supply owner_user_id. Legacy records are retained without assignment, deletion or a
+claim endpoint. Public catalog, previews, simulations and backtests retain their
+payloads and do not require an end-user session.
+
+Production SERVICE_API_TOKEN remains required on every unsafe request, including
+registration/login/logout and public calculations. It authenticates the gateway,
+not an owner: saved operations additionally require a user session and CSRF header.
+
 ## Inputs and factual data
 
 Historical catalog records come from the approved 1991–2023 source. The full import
@@ -271,16 +320,16 @@ for the production prediction engine or proof of prospective accuracy.
 
 Browser clients use `/api/football/*`; Next validates a finite route/method allowlist,
 positive bounded IDs, target origin and request size before forwarding to `/api/v1/*`.
-POST/PATCH service credentials remain server-only; GET is currently public. Safe
+POST/PATCH service credentials remain server-only. Catalog GETs remain public; saved-record
+GETs now require the owner session. The frontend gateway must be updated for this contract. Safe
 Problem Details, no-store responses and normalized created-record Location headers
 preserve backend semantics. Feature controllers retain mutation HTTP outcomes and
 never automatically retry uncertain creates, PATCHes or prediction appends.
 
-User registration, login, session verification and logout endpoints are **not implemented**.
-Their exact paths, statuses, cookies and policy values require coordination; previous
-proposals are not approved contracts. Service authorization is not user authentication.
-Future ownership must scope saved scenario/prediction access without changing public
-catalog/unsaved workflows. See [implementation guide](development.md#gold-team-implementation-guide).
+The backend authentication endpoints and policies are defined above. Service authorization
+is separate from end-user authentication. Frontend cookie/CSRF transport and private-state
+handling remain a coordinated integration requirement, with no frontend modifications in
+this backend change. See [implementation guide](development.md#gold-team-implementation-guide).
 
 ## Errors and retired contracts
 

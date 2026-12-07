@@ -202,8 +202,8 @@ See [Gold Team guide](development.md#gold-team-implementation-guide) and
 ## Certification contract
 
 Canonical host certification includes the actual approved Women's World Cup source.
-The current source has 11 application tables, head `f31a6e208b47`, and 17
-football operations. Dated results below retain their original baseline counts. Certification uses disposable infrastructure; it does not
+The current source has 13 application tables, head `b62d8e409a71`, 17
+football operations and four authentication operations. Dated results below retain their original baseline counts. Certification uses disposable infrastructure; it does not
 seed development data or establish production deployment acceptance.
 
 Run `make certify` from the repository root with Docker Desktop/Compose and the
@@ -300,3 +300,15 @@ versioned evidence outputs; use a disposable reproduction checkout and review
 hashes before changing any approval pin. Normal HTTP requests only replay the
 approved experimental artifacts. Test coverage certifies software behavior, not
 prospective scientific validity.
+
+## Authentication integration verification
+
+Focused auth tests use real sessions in owned disposable PostgreSQL: guest/User A/User B
+isolation, ownerless-record denial, registration boundaries, hashes, expiry, rotation,
+logout, CSRF, production service-token checks and concurrent abuse counters. Existing
+saved-record fixtures authenticate normally. Migration rehearsals explicitly prepare
+legacy ownerless fixture rows and retain their row/snapshot assertions; separate tests
+verify auth-bearing records refuse destructive downgrade and failed DDL rolls back.
+The original football schema/spec fingerprints remain frozen; the authenticated
+OpenAPI fingerprint additionally captures new routes and authorization responses.
+Full certification and frontend E2E remain separate, deferred release gates.

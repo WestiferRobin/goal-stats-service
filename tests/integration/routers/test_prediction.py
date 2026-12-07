@@ -26,8 +26,8 @@ def test_unready_inputs_are_identified_without_writes(
     # without weakening the schema or touching persistent development records.
     load = PredictionService._load_scenario
 
-    def invalid(self, scenario_id):
-        return {**load(self, scenario_id), **changes}
+    def invalid(self, scenario_id, *, owner_user_id):
+        return {**load(self, scenario_id, owner_user_id=owner_user_id), **changes}
 
     monkeypatch.setattr(PredictionService, "_load_scenario", invalid)
     response = scenario_client.post(history_url(saved_scenario))
@@ -48,8 +48,8 @@ def test_missing_rating_field_is_identified(
 ):
     load = PredictionService._load_scenario
 
-    def missing(self, scenario_id):
-        data = load(self, scenario_id)
+    def missing(self, scenario_id, *, owner_user_id):
+        data = load(self, scenario_id, owner_user_id=owner_user_id)
         del data["team1_offense"]
         return data
 

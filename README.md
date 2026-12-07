@@ -131,11 +131,12 @@ not certify current hosted deployment. No credentials belong in documentation.
 
 ## Project Status
 
-The source schema has **11 application tables** at Alembic head **f31a6e208b47**.
-`users` currently contains an identity and timestamp; scenarios have a nullable owner
-relationship. These are preparation only: **registration, sessions and user ownership
-enforcement are not implemented**. Current saved records are shared. See [TODO](docs/TODO.md).
+The source schema has **13 application tables** at Alembic head **b62d8e409a71**.
+Registration, login, current-user verification and logout use PostgreSQL-backed
+24-hour sessions. Saved scenarios and predictions require the owning user's session;
+legacy ownerless records remain stored but inaccessible through those APIs.
+See [authentication contracts](docs/api.md#authentication-and-saved-record-access).
 
-Authentication is the remaining Tasks 13–14 workstream. Its credential, session, API
-and legacy-record policies must be coordinated before implementation; prior proposals
-are not established contracts. Final application validation follows that implementation.
+Backend integration includes CSRF and shared credential-abuse protections. Frontend
+integration, full certification and coordinated deployment remain pending; existing
+frontend callers must adopt the session and CSRF contracts before release.

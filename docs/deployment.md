@@ -108,7 +108,8 @@ and start the matching application after success. The default command only serve
 The additive DDL/index can block reads or writes, and the 3-second statement
 timeout can abort it. No zero-downtime guarantee is made. Downgrade refuses populated
 users or ownership. See the [ownership plan](database.md#migration-preservation).
-This schema change leaves service-token checks and shared-record visibility unchanged.
+Service-token checks remain active. Authentication additionally scopes saved-record
+visibility to verified owners; legacy ownerless records remain stored but inaccessible.
 
 ### Automatic production bootstrap (Free or paid)
 
@@ -252,11 +253,11 @@ integration. Record the deployed commit and actual results before declaring it o
 
 ## Planned account release boundary
 
-Current SERVICE_API_TOKEN authenticates the calling application, not an end user.
-No user authentication or ownership enforcement is active. Coordinate the future
-Next-origin cookie policy, trusted origins/CSRF, session transport/storage, expiry,
-revocation, abuse protection and legacy-record handling before private accounts are
-released. Do not introduce unapproved environment names or treat proposals as settings.
+SERVICE_API_TOKEN authenticates the calling application, not an end user.
+Backend user sessions, CSRF, credential limits and ownership checks are implemented.
+The frontend gateway must adopt [the authentication contract](api.md#authentication-and-saved-record-access)
+before release. Validate HTTPS/Secure cookies, trusted browser-origin handling,
+session forwarding, shared proxy-IP throttling and private-cache clearing in that integration.
 
 Migrations, backend ownership checks and frontend session behavior must be released
 together or under an explicitly reviewed compatibility plan; an old anonymous write

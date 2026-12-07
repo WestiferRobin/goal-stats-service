@@ -3,6 +3,7 @@
 from alembic import context
 from sqlalchemy.engine import Connection
 
+import models.auth_attempt  # noqa: F401
 import models.competition  # noqa: F401
 import models.enrichment  # noqa: F401
 import models.match  # noqa: F401
@@ -10,6 +11,7 @@ import models.prediction  # noqa: F401
 import models.scenario  # noqa: F401
 import models.team  # noqa: F401
 import models.user  # noqa: F401
+import models.user_session  # noqa: F401
 from infra.resources.db import Database
 from models.base import Base
 from settings.environment import load_application

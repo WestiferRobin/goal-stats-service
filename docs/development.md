@@ -116,16 +116,23 @@ Tasks 13–14 require email/password registration, login, current-user verificat
 session persistence/expiration, logout and server-enforced ownership of saved scenarios
 and predictions. Final application validation follows implementation and testing.
 
-### Decisions to coordinate
+### Backend integration status (2026-12-07)
+
+The backend implements registration/login/me/logout, scrypt, PostgreSQL 24-hour sessions,
+CSRF, shared credential limits and owner-scoped saved records. The user authorized
+these policies for this integration; see [API contracts](api.md#authentication-and-saved-record-access).
+Frontend session transport, account-switch recovery and full certification remain pending.
+The steps below remain a coordinated application checklist, not a claim that frontend work is complete.
+
+### Release decisions to coordinate
 
 - Credential validation, duplicate-email handling and post-registration behavior.
 - API/error contracts, session storage/lifetimes and cookie/origin/CSRF protections.
 - Abuse controls, safe return paths and legacy ownerless-record handling.
 - Account-switch recovery and coordinated release.
 
-Previous proposed values are not approved.
-Same-origin Next gateway + Flask-owned authorization + PostgreSQL opaque sessions and
-HttpOnly cookies are recommended integration approaches, not current functionality.
+Flask-owned authorization, PostgreSQL opaque sessions and HttpOnly cookies are now
+implemented. The same-origin Next gateway still needs the documented cookie/CSRF integration.
 Password recovery/reset, email verification, social login, MFA, settings and extra roles
 are outside the established scope.
 

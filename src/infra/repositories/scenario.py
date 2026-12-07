@@ -38,15 +38,25 @@ class ScenarioRepository:
         session.flush()
 
     def get_by_id(
-        self, session: Session, scenario_id: int, *, for_update: bool = False
+        self, session: Session, scenario_id: int, *, owner_user_id: int, for_update: bool = False
     ) -> Scenario | None:
-        statement = select(Scenario).where(Scenario.scenario_id == scenario_id)
+        statement = select(Scenario).where(
+            Scenario.scenario_id == scenario_id, Scenario.owner_user_id == owner_user_id
+        )
         if for_update:
             statement = statement.with_for_update()
         return session.scalar(statement)
 
-    def exists(self, session: Session, scenario_id: int) -> bool:
-        return bool(session.scalar(select(exists().where(Scenario.scenario_id == scenario_id))))
+    def exists(self, session: Session, scenario_id: int, *, owner_user_id: int) -> bool:
+        return bool(
+            session.scalar(
+                select(
+                    exists().where(
+                        Scenario.scenario_id == scenario_id, Scenario.owner_user_id == owner_user_id
+                    )
+                )
+            )
+        )
 
     @staticmethod
     def _projection_query() -> Select[Any]:
@@ -57,16 +67,26 @@ class ScenarioRepository:
             .join(second, Scenario.team2_id == second.team_id)
         )
 
-    def get_projection(self, session: Session, scenario_id: int) -> ScenarioProjection | None:
+    def get_projection(
+        self, session: Session, scenario_id: int, *, owner_user_id: int
+    ) -> ScenarioProjection | None:
         row = session.execute(
-            self._projection_query().where(Scenario.scenario_id == scenario_id)
+            self._projection_query().where(
+                Scenario.scenario_id == scenario_id, Scenario.owner_user_id == owner_user_id
+            )
         ).one_or_none()
         return ScenarioProjection(*row) if row is not None else None
 
     def list(
-        self, session: Session, *, team_id: int | None = None, limit: int = 50, offset: int = 0
+        self,
+        session: Session,
+        *,
+        owner_user_id: int,
+        team_id: int | None = None,
+        limit: int = 50,
+        offset: int = 0,
     ) -> list[ScenarioProjection]:
-        statement = self._projection_query()
+        statement = self._projection_query().where(Scenario.owner_user_id == owner_user_id)
         if team_id is not None:
             statement = statement.where(
                 or_(Scenario.team1_id == team_id, Scenario.team2_id == team_id)

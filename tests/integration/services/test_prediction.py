@@ -121,6 +121,11 @@ def test_recalculation_preserves_A_and_B_and_reopens_after_restart(
     monkeypatch.setattr("services.prediction.predict_inputs", forbidden)
     import_database.dispose()
     reopened = app_factory(postgres_config).test_client()
+    reopened.set_cookie(
+        "goalstats_session",
+        scenario_client.get_cookie("goalstats_session", path="/api/v1").value,
+        path="/api/v1",
+    )
     for row in [first, second, third]:
         assert reopened.get(f"/api/v1/predictions/{row['prediction_id']}").json == row
     assert reopened.get(history_url(saved_scenario)).json == [third, second, first]
@@ -265,6 +270,11 @@ def test_frozen_v1_and_new_v2_survive_patch_history_and_restart(
     monkeypatch.setattr(EngineMatch, "calculate_probabilities", forbidden)
     import_database.dispose()
     reopened = app_factory(postgres_config).test_client()
+    reopened.set_cookie(
+        "goalstats_session",
+        scenario_client.get_cookie("goalstats_session", path="/api/v1").value,
+        path="/api/v1",
+    )
     assert reopened.get(legacy_url).json == legacy
     for value in (first_v2, second_v2):
         assert reopened.get(f"/api/v1/predictions/{value['prediction_id']}").json == value

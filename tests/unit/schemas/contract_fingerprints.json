@@ -193,5 +193,6 @@
       "serialization": "dc465c3ca651cfea494ff76807a0d3428c930cb1d3e48a708ecd9d314e0d826c",
       "validation": "dc465c3ca651cfea494ff76807a0d3428c930cb1d3e48a708ecd9d314e0d826c"
     }
-  }
+  },
+  "authenticated_openapi": "73c2179689ee0156b6da437713698e05a212dbf0ea6f0a801d0731ca073021f7"
 }

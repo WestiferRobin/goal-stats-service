@@ -146,4 +146,4 @@ def test_populated_enrichment_downgrade_refuses_data_loss(import_database, packa
             command.downgrade(config, "e42b7c19a603")
     with import_database.transaction() as session:
         assert session.scalar(select(func.count()).select_from(TeamRating)) == 1
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "f31a6e208b47"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "b62d8e409a71"

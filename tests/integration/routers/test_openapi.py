@@ -11,7 +11,25 @@ from schemas.scenario import ScenarioState
 
 def original_contract(spec):
     """Assert the additive contracts before checking every pre-existing spec byte."""
+    # Verify only the reviewed auth additions before comparing the frozen football spec.
+    for endpoint, method in (
+        ("register", "post"),
+        ("login", "post"),
+        ("me", "get"),
+        ("logout", "post"),
+    ):
+        operations = spec["paths"].pop("/api/v1/auth/" + endpoint)
+        assert set(operations) == {method}
+        assert {"401", "403", "429"} <= operations[method]["responses"].keys()
+    for path, operations in spec["paths"].items():
+        if path.startswith(("/api/v1/scenarios", "/api/v1/predictions")):
+            for operation in operations.values():
+                for status in ("401", "403"):
+                    assert operation["responses"].pop(status) == operation["responses"]["default"]
+    spec["tags"] = [tag for tag in spec["tags"] if tag["name"] != "auth"]
     schemas = spec["components"]["schemas"]
+    for name in ("RegisterRequest", "LoginRequest", "UserResponse", "MessageResponse"):
+        assert schemas.pop(name)["type"] == "object"
     tournament = schemas["TournamentResponse"]
     assert tournament["properties"].pop("model_version") == {
         "const": "five-input-poisson-knockout-v1",
@@ -43,6 +61,12 @@ def test_full_openapi_matches_current_contract(app):
     )
     response = app.test_client().get("/swagger/v1/swagger.json")
     assert response.status_code == 200
+    assert (
+        hashlib.sha256(
+            json.dumps(response.json, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        == baseline["authenticated_openapi"]
+    )
     assert (
         hashlib.sha256(
             json.dumps(
@@ -148,7 +172,9 @@ def test_exact_route_and_openapi_resource_contract(app):
         "/api/v1/competitions/simulate": {"post"},
         "/api/v1/evaluations/backtests": {"post"},
     }
-    assert set(spec["paths"]) == set(football) | {"/health", "/ready"}
+    assert set(spec["paths"]) == set(football) | {"/health", "/ready"} | {
+        "/api/v1/auth/" + name for name in ("register", "login", "me", "logout")
+    }
     for path, methods in football.items():
         assert set(spec["paths"][path]) - {"parameters"} == methods
     assert not any(path.startswith(("/items", "/actions")) for path in spec["paths"])

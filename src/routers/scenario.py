@@ -6,6 +6,7 @@ from flask_openapi3.models.tag import Tag
 from werkzeug.exceptions import BadRequest
 
 from exceptions.handlers import object_body
+from routers.auth import current_user_id
 from routers.openapi import created_response, errors
 from schemas.scenario import (
     ScenarioCreate,
@@ -24,7 +25,13 @@ def create_scenarios_blueprint(service: ScenarioService) -> APIBlueprint:
         __name__,
         url_prefix="/api/v1/scenarios",
         abp_tags=[Tag(name="scenarios")],
-        abp_responses={**errors(), "404": errors()["default"], "409": errors()["default"]},
+        abp_responses={
+            **errors(),
+            "401": errors()["default"],
+            "403": errors()["default"],
+            "404": errors()["default"],
+            "409": errors()["default"],
+        },
     )
 
     @api.before_request
@@ -47,7 +54,7 @@ def create_scenarios_blueprint(service: ScenarioService) -> APIBlueprint:
         and an optional historical match must exist; linked participants must match in either order.
         prediction_ready means saved inputs are complete for the saved-prediction workflow.
         """
-        result = service.create(body)
+        result = service.create(body, owner_user_id=current_user_id())
         response = jsonify(result)
         response.status_code = 201
         response.headers["Location"] = url_for("scenarios.get", scenario_id=result["scenario_id"])
@@ -56,7 +63,7 @@ def create_scenarios_blueprint(service: ScenarioService) -> APIBlueprint:
     @api.get("/<scenario_id>", responses={200: ScenarioResponse})
     def get(path: ScenarioPath) -> Response:
         """Reopen a saved scenario with team names, match reference, state and rating snapshots."""
-        return jsonify(service.get(path.scenario_id))
+        return jsonify(service.get(path.scenario_id, owner_user_id=current_user_id()))
 
     @api.get("", responses={200: ScenariosResponse})
     def list_scenarios(query: ScenarioQuery) -> Response:
@@ -65,7 +72,7 @@ def create_scenarios_blueprint(service: ScenarioService) -> APIBlueprint:
         Limit defaults to 50, maximum 200; offset defaults to zero. Optional team_id matches
         either participant. Empty results return [].
         """
-        return jsonify(service.list(query))
+        return jsonify(service.list(query, owner_user_id=current_user_id()))
 
     @api.patch("/<scenario_id>", responses={200: ScenarioResponse})
     def update(path: ScenarioPath, body: ScenarioPatch) -> Response:
@@ -75,6 +82,6 @@ def create_scenarios_blueprint(service: ScenarioService) -> APIBlueprint:
         fields and empty patches are invalid. Saved predictions retain their
         own input snapshot so later scenario edits cannot reinterpret earlier results.
         """
-        return jsonify(service.update(path.scenario_id, body))
+        return jsonify(service.update(path.scenario_id, body, owner_user_id=current_user_id()))
 
     return api

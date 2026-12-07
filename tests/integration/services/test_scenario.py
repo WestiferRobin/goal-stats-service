@@ -19,6 +19,7 @@ from services.team import TeamService
 def test_shared_scenario_service_isolates_concurrent_transactions(
     scenario_client, scenario_body, import_database, monkeypatch, fail_one
 ):
+    owner = scenario_client.get("/api/v1/auth/me").json["user_id"]
     service = ScenarioService(
         repo=ScenarioRepository(import_database),
         team_service=TeamService(repo=TeamRepository(import_database)),
@@ -28,7 +29,7 @@ def test_shared_scenario_service_isolates_concurrent_transactions(
         ),
     )
     repositories = [service.repo, service.team_service.repo, service.match_service.repo]
-    saved = [service.create(ScenarioCreate(**scenario_body)) for _ in range(2)]
+    saved = [service.create(ScenarioCreate(**scenario_body), owner_user_id=owner) for _ in range(2)]
     operation = ContextVar("operation")
     barrier, lock = Barrier(2, timeout=10), Lock()
     sessions, outcomes = {}, {}
@@ -53,7 +54,9 @@ def test_shared_scenario_service_isolates_concurrent_transactions(
 
     def update(index):
         operation.set(index)
-        return service.update(saved[index]["scenario_id"], ScenarioPatch(match_minute=80 + index))
+        return service.update(
+            saved[index]["scenario_id"], ScenarioPatch(match_minute=80 + index), owner_user_id=owner
+        )
 
     with monkeypatch.context() as patch:
         patch.setattr(import_database, "transaction", transaction)
@@ -74,7 +77,7 @@ def test_shared_scenario_service_isolates_concurrent_transactions(
             if fail_one and index == 0
             else {**saved[index], "match_minute": 80 + index}
         )
-        assert service.get(saved[index]["scenario_id"]) == expected
+        assert service.get(saved[index]["scenario_id"], owner_user_id=owner) == expected
         from sqlalchemy import text
         from sqlalchemy.exc import InvalidRequestError
 
@@ -100,6 +103,7 @@ def test_composed_creation_shares_session_and_holds_locks_until_completion(
         repo=MatchRepository(import_database),
         team_service=TeamService(repo=TeamRepository(import_database)),
     )
+    owner = scenario_client.get("/api/v1/auth/me").json["user_id"]
     service = ScenarioService(
         repo=ScenarioRepository(import_database), team_service=teams, match_service=matches
     )
@@ -141,9 +145,9 @@ def test_composed_creation_shares_session_and_holds_locks_until_completion(
         body = ScenarioCreate(**{**scenario_body, "match_id": 1})
         if fail:
             with pytest.raises(RuntimeError, match="rollback after insertion"):
-                service.create(body)
+                service.create(body, owner_user_id=owner)
         else:
-            assert service.create(body)["match_id"] == 1
+            assert service.create(body, owner_user_id=owner)["match_id"] == 1
     with import_database.transaction() as session:
         assert session.scalar(select(func.count()).select_from(Scenario)) == (0 if fail else 1)
         for table, column in [("teams", "team_id"), ("matches", "match_id")]:

@@ -58,7 +58,7 @@ def test_empty_database_startup_never_imports(
         for path in ("/health", "/ready", "/swagger", "/swagger/v1/swagger.json"):
             assert client.get(path).status_code == 200, path
         spec = client.get("/swagger/v1/swagger.json").json
-        assert len(spec["paths"]) == 16
+        assert len(spec["paths"]) == 20
         assert "/api/v1/evaluations/backtests" in spec["paths"]
         for path in (
             "/api/v1/catalog/teams",
@@ -174,10 +174,10 @@ PRIVATE_DETAILS = (
 @pytest.mark.parametrize(
     "path", ["/_json", "/_validation", "/api/v1/scenarios", "/api/v1/predictions/preview"]
 )
-def test_malformed_json_uses_problem_details(error_app, path):
-    response = error_app.test_client().post(
-        path, data="{broken private_password", content_type="application/json"
-    )
+@pytest.mark.postgres
+def test_malformed_json_uses_problem_details(error_app, scenario_client, path):
+    client = scenario_client if path == "/api/v1/scenarios" else error_app.test_client()
+    response = client.post(path, data="{broken private_password", content_type="application/json")
     assert response.status_code == 400
     assert response.mimetype == "application/problem+json"
     assert "private_password" not in response.text
@@ -308,7 +308,8 @@ assert importlib.util.find_spec('routers.football') is None
 assert importlib.util.find_spec('engine.import_data') is None
 assert set(Base.metadata.tables) == {
     'teams', 'competitions', 'matches', 'scenarios', 'predictions', 'users',
-    'ranking_releases', 'ranking_observations', 'fifa_team_mappings', 'rating_runs', 'team_ratings'
+    'auth_attempts', 'user_sessions', 'ranking_releases', 'ranking_observations',
+    'fifa_team_mappings', 'rating_runs', 'team_ratings'
 }
 app = create_app({'APP_ENV': 'test', 'DATABASE_URL': 'postgresql://u:p@127.0.0.1:1/goalstats_test_import'})
 assert app.test_client().get('/health').text == 'Healthy'
@@ -347,6 +348,8 @@ def test_entity_routes_use_their_own_application_services(
     app_factory, explicit_config, monkeypatch, scenario_body
 ):
     services = {}
+    # This routing test uses service doubles; real session enforcement is tested in test_auth.py.
+    monkeypatch.setattr(main.AuthService, "get_current_user", lambda self, token: {"user_id": 1})
 
     def track(name, constructor):
         services[name] = []
@@ -418,7 +421,9 @@ def test_entity_routes_use_their_own_application_services(
         for instance, mock in zip(services[name], mocks, strict=True):
             monkeypatch.setattr(instance, method, mock)
         for index, app in enumerate(apps):
-            kwargs = {} if body is None else {"json": body}
+            kwargs = {"headers": {"X-GoalStats-CSRF": "1"}}
+            if body is not None:
+                kwargs["json"] = body
             response = getattr(app.test_client(), verb)("/api/v1" + path, **kwargs)
             assert response.status_code == (201 if verb == "post" else 200)
             assert response.json == result

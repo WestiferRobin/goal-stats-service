@@ -2,14 +2,28 @@
 
 ## Current schema
 
-The source defines **11 application tables**, plus `alembic_version` bookkeeping.
-Current source migration head: **f31a6e208b47**. This does not attest a live deployment.
+The source defines **13 application tables**, plus `alembic_version` bookkeeping.
+Current source migration head: **b62d8e409a71**. This does not attest a live deployment.
 
 ### `users`
 
 user_id INTEGER identity PK; created_at TIMESTAMPTZ default now().
 
-Identity anchor only; no credentials, sessions or account workflow.
+Nullable normalized unique email and nullable password_hash extend existing identities.
+A check requires both credentials together or neither; legacy identity-only rows stay valid.
+No identity or ownership is fabricated during migration.
+
+### `user_sessions`
+
+session_id identity PK; user_id FK to users ON DELETE CASCADE; unique token_hash
+(SHA-256, never the raw token); created_at and expires_at TIMESTAMPTZ. Sessions expire
+24 hours after login and logout deletes the matching server-side session.
+
+### `auth_attempts`
+
+Composite PK (bucket, window_start); positive attempts count and window index.
+Buckets hash the endpoint plus account/IP key. Atomic upserts share limits across
+workers; counters older than one day are pruned on credential attempts.
 
 ### `teams`
 
@@ -106,14 +120,14 @@ scope. They remain preserved academic artifacts, not this current schema map.
 ## Migration preservation
 
 ```text
-a7c93e25d104 → c8d42f19e630 → d91e6a4b208f → e42b7c19a603 → f31a6e208b47
+a7c93e25d104 → c8d42f19e630 → d91e6a4b208f → e42b7c19a603 → f31a6e208b47 → 23d3168b47fa → b62d8e409a71
 ```
 
 The initial revision is retained. Forward retirement revisions lock and refuse
 populated legacy tables or unexpected dependencies; they do not delete rows to
 force progress. Ownership preparation adds users and nullable owner_user_id with
-`ON DELETE RESTRICT` and `(owner_user_id, created_at, scenario_id)` index. The final
-revision adds the five enrichment tables. No fabricated identities/ownership are
+`ON DELETE RESTRICT` and `(owner_user_id, created_at, scenario_id)` index. Revision `f31a6e208b47` adds the five enrichment tables; `23d3168b47fa` adds
+nullable credentials and sessions, and `b62d8e409a71` adds shared abuse counters. No fabricated identities/ownership are
 backfilled. Ownership downgrade refuses populated users/non-NULL owners; retirement
 downgrade recreates empty tables, not deleted data. Do not use downgrade-to-base or
 stamp to bypass preservation requirements.
@@ -123,8 +137,9 @@ infrastructure. For authorized persistent changes, verify target identity, backu
 restore capability, locking and exact revision; drain writers and use one migration
 actor before starting matching application code. Compare original columns/rows,
 then establish any expanded-schema baseline. Readiness checks alone do not prove
-preservation. Current account work must coordinate credential/session schema,
-server authorization and a safe legacy ownerless-record policy before private release.
+preservation. Authentication downgrade refuses registered accounts or any sessions; counter downgrade
+refuses retained counters. Existing ownerless rows stay private and unchanged. Frontend
+session transport and backend migrations require a coordinated release.
 
 ## Schema changes
 
@@ -137,8 +152,9 @@ startup commands apply migrations through the shared preparation function.
 
 The former five revisions were consolidated while retaining the previous head ID
 `a7c93e25d104`. Revision `d91e6a4b208f` retires empty prototype tables;
-`e42b7c19a603` adds users and nullable scenario ownership; current head
-`f31a6e208b47` adds five enrichment tables, leaving 11 application tables. Zero users and unowned scenarios remain valid. No persistent
+`e42b7c19a603` adds users and nullable scenario ownership;
+`f31a6e208b47` adds five enrichment tables. Authentication and abuse-counter revisions
+extend it to the current 13 application tables. Zero users and unowned scenarios remain valid. No persistent
 database state is inferred from this checkout. Ownership downgrade refuses any
 user rows or non-NULL owner fields; it never clears records to permit rollback.
 See the [ownership plan](database.md#migration-preservation) for deployment sequencing.
@@ -377,10 +393,10 @@ back enrichment.
 ## SQL exports and verification
 
 `001_fresh_database.sql` is generated offline from the unchanged historical Alembic
-chain through head `f31a6e208b47`. Its final schema contains eleven application
+chain extended through head `b62d8e409a71`. Its final schema contains thirteen application
 tables (`teams`, `competitions`, `matches`, `scenarios`, `predictions`, `users`,
 `ranking_releases`, `ranking_observations`, `fifa_team_mappings`, `rating_runs`,
-`team_ratings`)
+`team_ratings`, `user_sessions`, `auth_attempts`)
 and `alembic_version`. Historical SQL creates then retires legacy
 tables; it never seeds prototype records. No prototype seed artifact is supported.
 

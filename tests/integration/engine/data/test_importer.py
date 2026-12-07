@@ -641,6 +641,8 @@ def test_pinned_source_import_repeat_and_application_restart(
     assert sum(row["home_score"] + row["away_score"] for row in stored) == 1081
     preserved_tables = {
         "users",
+        "auth_attempts",
+        "user_sessions",
         "ranking_releases",
         "ranking_observations",
         "fifa_team_mappings",
