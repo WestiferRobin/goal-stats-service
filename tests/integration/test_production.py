@@ -66,12 +66,12 @@ def test_production_health_is_public_and_domain_mutation_is_guarded(app_factory,
     assert client.options("/api/v1/scenarios").status_code == 200
     assert client.get("/ready").status_code == 503
     assert client.post("/api/v1/scenarios", json={}).status_code == 401
-    # Valid authentication reaches existing schema validation, without a DB write.
+    # A gateway token alone never authenticates the end user.
     assert (
         client.post(
             "/api/v1/scenarios", json={}, headers={"Authorization": "Bearer " + TOKEN}
         ).status_code
-        == 400
+        == 401
     )
 
 
@@ -92,7 +92,12 @@ def test_production_domain_workflow_preserves_v2_and_seeded_simulation(
     with import_database.transaction() as session:
         session.add(Team(team_id=4, name="Fourth", name_key="fourth", category="test"))
     client = app_factory(production_config(postgres_config)).test_client()
-    headers = {"Authorization": "Bearer " + TOKEN}
+    client.set_cookie(
+        "goalstats_session",
+        scenario_client.get_cookie("goalstats_session", path="/api/v1").value,
+        path="/api/v1",
+    )
+    headers = {"Authorization": "Bearer " + TOKEN, "X-GoalStats-CSRF": "1"}
     preview_body = {k: v for k, v in scenario_body.items() if k not in {"title", "match_id"}}
     simulation = {
         "teams": [

@@ -5,7 +5,7 @@ import socket
 import pytest
 from sqlalchemy import event, text
 
-from football.bootstrap import BootstrapDiagnostic, FailureCategory
+from engine.bootstrap.base import BootstrapDiagnostic, FailureCategory
 from infra.resources.db import Database, verify_database_identity
 from settings.base import ConfigurationError
 from settings.database import DatabaseSettings, ImportTarget, database_url

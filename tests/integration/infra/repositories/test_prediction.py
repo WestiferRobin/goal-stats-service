@@ -236,14 +236,15 @@ def test_prediction_append_history_and_snapshot_preservation(database, scenario_
         parent.team1_offense = 99
     with database.transaction() as session:
         repo = PredictionRepository(database)
-        history = repo.history(session, parent_id)
+        history = repo.history(session, parent_id, owner_user_id=1)
         assert [r.prediction_id for r in history] == [ids[1], ids[0], ids[2]]
-        assert [r.prediction_id for r in repo.history(session, parent_id, limit=1, offset=1)] == [
-            ids[0]
-        ]
-        assert repo.history(session, 999) == []
-        assert repo.get_by_id(session, 999) is None
-        saved = repo.get_by_id(session, ids[0])
+        assert [
+            r.prediction_id
+            for r in repo.history(session, parent_id, limit=1, offset=1, owner_user_id=1)
+        ] == [ids[0]]
+        assert repo.history(session, 999, owner_user_id=1) == []
+        assert repo.get_by_id(session, 999, owner_user_id=1) is None
+        saved = repo.get_by_id(session, ids[0], owner_user_id=1)
         assert saved.input_snapshot == {"team1_name": "captured", "ratings": {"offense": 70}}
         assert saved.model_version == "fixture-v1"
         assert saved.details == {"reasoning": ["synthetic"]}
@@ -281,12 +282,23 @@ def test_shared_session_caller_rollback_undoes_all_writes(database, scenario_bod
             repositories[4].add(session, result)
             identity, prediction_id = row.scenario_id, result.prediction_id
             with database.sessions() as observer:
-                assert ScenarioRepository(database).get_by_id(observer, identity) is None
-                assert PredictionRepository(database).get_by_id(observer, prediction_id) is None
+                assert (
+                    ScenarioRepository(database).get_by_id(observer, identity, owner_user_id=1)
+                    is None
+                )
+                assert (
+                    PredictionRepository(database).get_by_id(
+                        observer, prediction_id, owner_user_id=1
+                    )
+                    is None
+                )
         session.rollback()
     with database.transaction() as session:
-        assert ScenarioRepository(database).get_by_id(session, identity) is None
-        assert PredictionRepository(database).get_by_id(session, prediction_id) is None
+        assert ScenarioRepository(database).get_by_id(session, identity, owner_user_id=1) is None
+        assert (
+            PredictionRepository(database).get_by_id(session, prediction_id, owner_user_id=1)
+            is None
+        )
 
 
 @pytest.mark.postgres
@@ -301,12 +313,17 @@ def test_supported_upgrade_preserves_catalog_scenario_and_saved_output(
     from tests.fixtures.historical_database import snapshot
 
     saved = generate(scenario_client, saved_scenario).json
+    from tests.fixtures.historical_database import retain_legacy_fixture_records
+
+    retain_legacy_fixture_records(import_database)
     before = snapshot(import_database)
     config = Config(str(Path(__file__).resolve().parents[4] / "alembic.ini"))
     scripts = ScriptDirectory.from_config(config)
     assert scripts.get_bases() == ["a7c93e25d104"]
-    assert scripts.get_heads() == ["f31a6e208b47"]
+    assert scripts.get_heads() == ["b62d8e409a71"]
     assert [r.revision for r in scripts.walk_revisions()] == [
+        "b62d8e409a71",
+        "23d3168b47fa",
         "f31a6e208b47",
         "e42b7c19a603",
         "d91e6a4b208f",
@@ -321,7 +338,7 @@ def test_supported_upgrade_preserves_catalog_scenario_and_saved_output(
         assert MigrationContext.configure(connection).get_current_revision() == starting_revision
         command.upgrade(config, "head")
         command.upgrade(config, "head")
-        assert MigrationContext.configure(connection).get_current_revision() == "f31a6e208b47"
+        assert MigrationContext.configure(connection).get_current_revision() == "b62d8e409a71"
         assert set(inspect(connection).get_table_names()) == {
             "alembic_version",
             "teams",
@@ -330,6 +347,8 @@ def test_supported_upgrade_preserves_catalog_scenario_and_saved_output(
             "scenarios",
             "predictions",
             "users",
+            "auth_attempts",
+            "user_sessions",
             "ranking_releases",
             "ranking_observations",
             "fifa_team_mappings",
@@ -344,4 +363,8 @@ def test_supported_upgrade_preserves_catalog_scenario_and_saved_output(
             == []
         )
     assert snapshot(import_database) == before
-    assert scenario_client.get(f"/api/v1/predictions/{saved['prediction_id']}").json == saved
+    assert scenario_client.get(f"/api/v1/predictions/{saved['prediction_id']}").status_code == 401
+    from services.prediction import PredictionService
+
+    with import_database.transaction() as session:
+        assert PredictionService._response(session.get(Prediction, saved["prediction_id"])) == saved

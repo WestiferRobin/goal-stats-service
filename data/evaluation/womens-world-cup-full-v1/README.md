@@ -25,7 +25,7 @@ available separately.
   verified, and evaluated-day/future results are excluded. The runtime verifies the
   full input-population hash before scoring; no current stored ratings are used.
 - `manifest.json`: hashes of the registry, ratings and rules; catalog/model identity.
-  Its checksum is pinned in `src/services/evaluation_full.py`. Source HTML checksums
+  Its checksum is pinned in `src/services/evaluation/full.py`. Source HTML checksums
   are checked by the loader. Any correction requires review and a new package.
 - `coverage.json`: read-only local evidence audit, including exact per-case
   exclusions and ranking provenance. It contains no user assumption values or

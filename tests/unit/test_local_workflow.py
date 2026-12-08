@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from football.historical_dataset import APPROVED_DATASETS
+from engine.data.catalog import APPROVED_DATASETS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -262,7 +262,7 @@ def test_seed_individual(workflow, dataset):
 
 @pytest.mark.parametrize("dry", ["true", "false"])
 def test_seed_group_order_allowlist_and_safety(workflow, dry):
-    from football.historical_dataset import APPROVED_DATASETS
+    from engine.data.catalog import APPROVED_DATASETS
 
     run, _ = workflow
     result, calls = run("seed", DATASET="womens-world-cup", DRY=dry)

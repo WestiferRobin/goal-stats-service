@@ -10,9 +10,15 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from football import team_ratings
-from football.backtesting_evidence import EDITION_COUNTS, reconcile, validate_inventory
-from services.evaluation import REVISION, approved_source, digest
+from engine.evaluation.evidence import (
+    EDITION_COUNTS,
+    REVISION,
+    approved_source,
+    digest,
+    reconcile,
+    validate_inventory,
+)
+from engine.ratings import base as team_ratings
 
 ROOT = Path(__file__).resolve().parents[2] / "data/evaluation/womens-world-cup-full-v1"
 # Reviewed regulation scores for ALL 19 archive-annotated extra-time matches.

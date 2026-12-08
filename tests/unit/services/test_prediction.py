@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 from werkzeug.exceptions import NotFound
 
-from football.scenario_prediction import predict_inputs
+from engine.prediction import predict_inputs
 from models.prediction import Prediction
 from schemas.prediction import PredictionHistoryQuery
 from services import prediction
@@ -170,12 +170,13 @@ def frozen_v1_row(scenario_id):
 def setup(context, projection):
     saved = []
 
-    def require_exists(*, scenario_id):
+    def require_exists(*, scenario_id, owner_user_id):
+        assert owner_user_id == 1
         if scenario_id != 7:
             raise NotFound()
 
-    def capture(*, scenario_id):
-        require_exists(scenario_id=scenario_id)
+    def capture(*, scenario_id, owner_user_id):
+        require_exists(scenario_id=scenario_id, owner_user_id=owner_user_id)
         return {
             **{
                 column.name: getattr(projection.scenario, column.name)
@@ -208,7 +209,7 @@ def setup(context, projection):
         "PredictionRepository",
         SimpleNamespace(
             add=add,
-            get_by_id=lambda identity: next(
+            get_by_id=lambda identity, *, owner_user_id: next(
                 (r for r in saved if r.prediction_id == identity), None
             ),
             history=history,
@@ -245,26 +246,28 @@ def test_prediction_capture_compute_append_and_saved_retrieval(
         return output
 
     monkeypatch.setattr(prediction, "predict_inputs", compute)
-    result = service.generate(7)
+    result = service.generate(7, owner_user_id=1)
     assert result["output"] == outputs[0]
     assert service_context.events == ["begin", "commit", "begin", "commit"]
     original = deepcopy(result)
     scenario_projection.scenario.team1_offense = 99
-    result2 = service.generate(7)
+    result2 = service.generate(7, owner_user_id=1)
     assert result2["prediction_id"] != result["prediction_id"]
 
     def forbidden(inputs):
         pytest.fail("Retrieval recalculated a prediction")
 
     monkeypatch.setattr(prediction, "predict_inputs", forbidden)
-    assert service.get(1) == original
+    assert service.get(1, owner_user_id=1) == original
     assert saved[0].input_snapshot["team1_offense"] == 70
-    assert service.history(7, PredictionHistoryQuery(limit=1, offset=1)) == [original]
-    history.assert_called_once_with(7, limit=1, offset=1)
+    assert service.history(7, PredictionHistoryQuery(limit=1, offset=1), owner_user_id=1) == [
+        original
+    ]
+    history.assert_called_once_with(7, owner_user_id=1, limit=1, offset=1)
     with pytest.raises(NotFound):
-        service.get(999)
+        service.get(999, owner_user_id=1)
     with pytest.raises(NotFound):
-        service.history(999, PredictionHistoryQuery())
+        service.history(999, PredictionHistoryQuery(), owner_user_id=1)
 
 
 @pytest.mark.parametrize("failure", ["invalid", "identity", "engine"])
@@ -286,7 +289,7 @@ def test_prediction_failure_never_opens_write_transaction(
 
     monkeypatch.setattr(prediction, "predict_inputs", compute)
     with pytest.raises(prediction.PredictionGenerationError):
-        service.generate(7)
+        service.generate(7, owner_user_id=1)
     assert saved == []
     assert service_context.events == ["begin", "commit"]
 
@@ -298,7 +301,7 @@ def test_frozen_v1_and_v2_coexist_without_recalculation(
     expected, row = frozen_v1_row(7)
     row.prediction_id = expected["prediction_id"]
     saved.append(row)
-    generated = service.generate(7)
+    generated = service.generate(7, owner_user_id=1)
     assert generated["prediction_id"] == 2
     assert (
         generated["model_version"]
@@ -314,11 +317,13 @@ def test_frozen_v1_and_v2_coexist_without_recalculation(
 
     monkeypatch.setattr(prediction, "predict_inputs", forbidden)
     monkeypatch.setattr(prediction, "predict_state", forbidden)
-    monkeypatch.setattr("football.engine.Match.calculate_probabilities", forbidden)
-    assert service.get(1) == expected
-    assert service.get(2) == generated
-    assert service.history(7, PredictionHistoryQuery()) == [generated, expected]
-    assert service.history(7, PredictionHistoryQuery(limit=1, offset=1)) == [expected]
+    monkeypatch.setattr("engine.base.Match.calculate_probabilities", forbidden)
+    assert service.get(1, owner_user_id=1) == expected
+    assert service.get(2, owner_user_id=1) == generated
+    assert service.history(7, PredictionHistoryQuery(), owner_user_id=1) == [generated, expected]
+    assert service.history(7, PredictionHistoryQuery(limit=1, offset=1), owner_user_id=1) == [
+        expected
+    ]
     assert row.input_snapshot == expected["input_snapshot"]
 
 
@@ -336,7 +341,7 @@ def test_preview_generation_v2_parity_without_scenario_mutation(
     body.update(match_minute=minute, team1_shots=4, team1_shots_on_target=4)
     preview = service.preview(PredictionPreview(**body))
     assert saved == []
-    generated = service.generate(7)
+    generated = service.generate(7, owner_user_id=1)
     assert len(saved) == 1
     assert generated["output"] == preview
     assert preview["model"] == "road-to-the-final-heuristic-v2"
@@ -351,10 +356,10 @@ def test_preview_generation_v2_parity_without_scenario_mutation(
 def test_prediction_missing_or_invalid_scenario(service_context, scenario_projection):
     service, saved, _ = setup(service_context, scenario_projection)
     with pytest.raises(NotFound):
-        service.generate(999)
+        service.generate(999, owner_user_id=1)
     scenario_projection.scenario.team1_offense = None
     with pytest.raises(prediction.ScenarioNotReady):
-        service.generate(7)
+        service.generate(7, owner_user_id=1)
     assert saved == []
 
 
@@ -370,7 +375,7 @@ def test_prediction_rejects_mismatched_database_dependencies():
 def test_preview_captures_ids_then_computes_without_writes(
     service_context, scenario_projection, scenario_body, monkeypatch
 ):
-    from football.scenario_prediction import predict_state
+    from engine.prediction import predict_state
     from schemas.prediction.request import PredictionPreview
 
     service, saved, _ = setup(service_context, scenario_projection)

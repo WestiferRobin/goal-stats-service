@@ -114,22 +114,21 @@ URL = "/api/v1/scenarios"
 
 
 @pytest.mark.postgres
-def test_optional_ownership_preserves_shared_api(scenario_client, scenario_body, import_database):
+def test_server_ownership_preserves_payload_and_database_constraints(
+    scenario_client, scenario_body, import_database
+):
     with import_database.transaction() as session:
-        assert session.scalar(text("SELECT count(*) FROM users")) == 0
+        assert session.scalar(text("SELECT count(*) FROM users")) == 1
     saved = create(scenario_client, scenario_body).json
     identity = saved["scenario_id"]
     path = f"{URL}/{identity}"
     assert "owner_user_id" not in saved
     with import_database.transaction() as session:
         row = session.get(Scenario, identity)
-        assert row.owner_user_id is None
-        user = User()
-        session.add(user)
-        session.flush()
+        owner = row.owner_user_id
+        assert owner is not None
+        user = session.get(User, owner)
         assert user.user_id > 0 and user.created_at.tzinfo is not None
-        owner = user.user_id
-        row.owner_user_id = owner
     for statement, params, state in [
         (
             "UPDATE scenarios SET owner_user_id=2147483647 WHERE scenario_id=:id",
@@ -187,18 +186,21 @@ def test_scenario_insert_projection_update_and_missing(database, scenario_body):
         repo.add(session, row)
         identity = row.scenario_id
         assert identity is not None
-        assert repo.exists(session, identity)
-        assert repo.get_by_id(session, identity) is row
-        projected = repo.get_projection(session, identity)
+        assert repo.exists(session, identity, owner_user_id=1)
+        assert repo.get_by_id(session, identity, owner_user_id=1) is row
+        projected = repo.get_projection(session, identity, owner_user_id=1)
         assert projected.scenario is row
         assert (projected.team1_name, projected.team2_name) == ("Alpha", "Zulu")
         row.match_minute = 70  # Caller-validated state, repository only flushes.
         repo.flush(session)
-        assert not repo.exists(session, 999)
-        assert repo.get_by_id(session, 999) is None
-        assert repo.get_projection(session, 999) is None
+        assert not repo.exists(session, 999, owner_user_id=1)
+        assert repo.get_by_id(session, 999, owner_user_id=1) is None
+        assert repo.get_projection(session, 999, owner_user_id=1) is None
     with database.transaction() as session:
-        assert ScenarioRepository(database).get_by_id(session, identity).match_minute == 70
+        assert (
+            ScenarioRepository(database).get_by_id(session, identity, owner_user_id=1).match_minute
+            == 70
+        )
 
 
 @pytest.mark.postgres
@@ -215,11 +217,19 @@ def test_scenario_order_filter_and_shared_projection(database, scenario_body):
         ids = [r.scenario_id for r in rows]
     with database.transaction() as session:
         repo = ScenarioRepository(database)
-        assert [r.scenario.scenario_id for r in repo.list(session)] == [ids[1], ids[0], ids[2]]
-        assert [r.scenario.scenario_id for r in repo.list(session, team_id=30)] == [ids[1]]
-        assert len(repo.list(session, team_id=20)) == 3  # Away participant also matches.
-        assert repo.list(session, team_id=999) == []
-        page = repo.list(session, limit=1, offset=1)
+        assert [r.scenario.scenario_id for r in repo.list(session, owner_user_id=1)] == [
+            ids[1],
+            ids[0],
+            ids[2],
+        ]
+        assert [
+            r.scenario.scenario_id for r in repo.list(session, team_id=30, owner_user_id=1)
+        ] == [ids[1]]
+        assert (
+            len(repo.list(session, team_id=20, owner_user_id=1)) == 3
+        )  # Away participant also matches.
+        assert repo.list(session, team_id=999, owner_user_id=1) == []
+        page = repo.list(session, limit=1, offset=1, owner_user_id=1)
         assert page[0].scenario.scenario_id == ids[0]
     assert page[0].team1_name == "Alpha"
     assert page[0].scenario.match_minute == scenario_body["match_minute"]
@@ -243,7 +253,9 @@ def test_postgresql_locks_conflict_until_caller_releases(database, scenario_body
         elif kind == "match":
             MatchRepository(database).get_by_id(holder, 10, for_share=True)
         else:
-            ScenarioRepository(database).get_by_id(holder, scenario_id, for_update=True)
+            ScenarioRepository(database).get_by_id(
+                holder, scenario_id, for_update=True, owner_user_id=1
+            )
         with database.sessions() as contender:
             with pytest.raises(OperationalError) as error:
                 contender.execute(

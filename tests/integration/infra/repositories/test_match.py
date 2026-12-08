@@ -88,7 +88,9 @@ def test_postgresql_locks_conflict_until_caller_releases(database, scenario_body
         elif kind == "match":
             MatchRepository(database).get_by_id(holder, 10, for_share=True)
         else:
-            ScenarioRepository(database).get_by_id(holder, scenario_id, for_update=True)
+            ScenarioRepository(database).get_by_id(
+                holder, scenario_id, for_update=True, owner_user_id=1
+            )
         with database.sessions() as contender:
             with pytest.raises(OperationalError) as error:
                 contender.execute(

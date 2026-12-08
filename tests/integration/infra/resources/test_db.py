@@ -4,6 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import InvalidRequestError
 
+from tests.fixtures.historical_database import retain_legacy_fixture_records
+
 pytestmark = pytest.mark.postgres
 
 
@@ -76,6 +78,7 @@ def test_ownership_downgrade_refuses_populated_users(
 
     from tests.fixtures.historical_database import snapshot
 
+    retain_legacy_fixture_records(import_database)
     with import_database.engine.begin() as connection:
         user = connection.scalar(text("INSERT INTO users DEFAULT VALUES RETURNING user_id"))
         if owned:
@@ -103,6 +106,7 @@ def test_ownership_upgrade_preserves_old_columns_and_failed_ddl(
     saved = scenario_client.post(
         f"/api/v1/scenarios/{saved_scenario['scenario_id']}/predictions"
     ).json
+    retain_legacy_fixture_records(import_database)
     config = Config(str(Path(__file__).resolve().parents[4] / "alembic.ini"))
     with import_database.engine.begin() as connection:
         config.attributes["connection"] = connection
@@ -127,6 +131,8 @@ def test_ownership_upgrade_preserves_old_columns_and_failed_ddl(
         inspector = inspect(connection)
         assert set(inspector.get_table_names()) == set(before) | {
             "users",
+            "auth_attempts",
+            "user_sessions",
             "ranking_releases",
             "ranking_observations",
             "fifa_team_mappings",
@@ -157,7 +163,12 @@ def test_ownership_upgrade_preserves_old_columns_and_failed_ddl(
     after = snapshot(import_database)
     for table in ("teams", "competitions", "matches", "predictions"):
         assert after[table] == before[table]
-    assert scenario_client.get(f"/api/v1/predictions/{saved['prediction_id']}").json == saved
+    assert scenario_client.get(f"/api/v1/predictions/{saved['prediction_id']}").status_code == 401
+    from models.prediction import Prediction
+    from services.prediction import PredictionService
+
+    with import_database.transaction() as session:
+        assert PredictionService._response(session.get(Prediction, saved["prediction_id"])) == saved
     assert scenario_client.get("/ready").status_code == 200
 
 
@@ -182,7 +193,7 @@ def test_standalone_schema_path(postgres_app):
             connection.exec_driver_sql(sql)
             connection.commit()
             context = MigrationContext.configure(connection)
-            assert context.get_current_revision() == "f31a6e208b47"
+            assert context.get_current_revision() == "b62d8e409a71"
             assert compare_metadata(context, Base.metadata) == []
             assert schema_contract(connection) == expected
             assert connection.scalar(text("SELECT count(*) FROM users")) == 0
@@ -211,6 +222,7 @@ def test_populated_item_action_retirement_preserves_all_records(
         ).status_code
         == 201
     )
+    retain_legacy_fixture_records(import_database)
     config = Config(str(Path(__file__).resolve().parents[4] / "alembic.ini"))
     with import_database.engine.begin() as connection:
         config.attributes["connection"] = connection
@@ -291,7 +303,7 @@ def test_ownership_downgrade_dependency_failure_is_atomic(import_database):
     assert error.value.orig.sqlstate == "2BP01"
     with import_database.engine.connect() as connection:
         assert schema_contract(connection) == before
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "f31a6e208b47"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "b62d8e409a71"
         connection.exec_driver_sql("SELECT * FROM owner_dependency")
 
 
@@ -309,6 +321,7 @@ def test_forward_retirement_preserves_normalized_records_and_guards_loss(
     saved = scenario_client.post("/api/v1/scenarios", json=scenario_body)
     assert saved.status_code == 201
     assert scenario_client.post(saved.headers["Location"] + "/predictions").status_code == 201
+    retain_legacy_fixture_records(import_database)
     before = snapshot(import_database)
     config = Config(str(Path(__file__).resolve().parents[4] / "alembic.ini"))
     with import_database.engine.begin() as connection:
@@ -356,6 +369,8 @@ def test_forward_retirement_preserves_normalized_records_and_guards_loss(
             "scenarios",
             "predictions",
             "users",
+            "auth_attempts",
+            "user_sessions",
             "ranking_releases",
             "ranking_observations",
             "fifa_team_mappings",

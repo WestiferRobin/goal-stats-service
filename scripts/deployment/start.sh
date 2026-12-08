@@ -6,7 +6,7 @@ set -eu
 case "$#:$*" in
   0:) ;;
   1:--migrate) alembic upgrade head ;;
-  2:--bootstrap\ --confirm-production) python -m football.bootstrap --confirm-production ;;
+  2:--bootstrap\ --confirm-production) python -m engine.bootstrap.base --confirm-production ;;
   *) echo 'Usage: start.sh [--migrate | --bootstrap --confirm-production]' >&2; exit 2 ;;
 esac
 

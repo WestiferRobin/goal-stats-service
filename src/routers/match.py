@@ -24,7 +24,7 @@ def create_match_blueprint(match_service: MatchService) -> APIBlueprint:
         __name__,
         url_prefix="/api/v1",
         abp_tags=[Tag(name="match")],
-        abp_responses=errors(),
+        abp_responses={**errors(), "401": errors()["default"], "403": errors()["default"]},
     )
     api.before_request(object_body)
 

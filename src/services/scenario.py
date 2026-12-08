@@ -57,13 +57,13 @@ class ScenarioService:
     def _response(cls, row: ScenarioProjection) -> dict[str, Any]:
         return ScenarioResponse.model_validate(cls._public_values(row)).model_dump(mode="json")
 
-    def _get(self, session: Session, scenario_id: int) -> dict[str, Any]:
-        row = self.repo.get_projection(session, scenario_id)
+    def _get(self, session: Session, scenario_id: int, *, owner_user_id: int) -> dict[str, Any]:
+        row = self.repo.get_projection(session, scenario_id, owner_user_id=owner_user_id)
         if row is None:
             raise NotFound()
         return self._response(row)
 
-    def create(self, body: ScenarioCreate) -> dict[str, Any]:
+    def create(self, body: ScenarioCreate, *, owner_user_id: int) -> dict[str, Any]:
         try:
             with self.repo.transaction() as session:
                 participants = (body.team1_id, body.team2_id)
@@ -75,25 +75,34 @@ class ScenarioService:
                         session=session, match_id=body.match_id, team_ids=participants
                     )
                 # Explicit caller snapshots only. No lookup/copy of prototype or catalog ratings.
-                row = Scenario(**body.model_dump())
+                row = Scenario(**body.model_dump(), owner_user_id=owner_user_id)
                 self.repo.add(session, row)
-                result = self._get(session, row.scenario_id)
+                result = self._get(session, row.scenario_id, owner_user_id=owner_user_id)
             return result
         except IntegrityError:
             raise Conflict() from None
 
-    def get(self, scenario_id: int) -> dict[str, Any]:
+    def get(self, scenario_id: int, *, owner_user_id: int) -> dict[str, Any]:
         with self.repo.transaction() as session:
-            return self._get(session, scenario_id)
+            return self._get(session, scenario_id, owner_user_id=owner_user_id)
 
-    def list(self, query: ScenarioQuery) -> list[dict[str, Any]]:
+    def list(self, query: ScenarioQuery, *, owner_user_id: int) -> list[dict[str, Any]]:
         with self.repo.transaction() as session:
-            return [self._response(row) for row in self.repo.list(session, **query.model_dump())]
+            return [
+                self._response(row)
+                for row in self.repo.list(
+                    session, owner_user_id=owner_user_id, **query.model_dump()
+                )
+            ]
 
-    def update(self, scenario_id: int, body: ScenarioPatch) -> dict[str, Any]:
+    def update(
+        self, scenario_id: int, body: ScenarioPatch, *, owner_user_id: int
+    ) -> dict[str, Any]:
         try:
             with self.repo.transaction() as session:
-                row = self.repo.get_by_id(session, scenario_id, for_update=True)
+                row = self.repo.get_by_id(
+                    session, scenario_id, owner_user_id=owner_user_id, for_update=True
+                )
                 if row is None:
                     raise NotFound()
                 values = {name: getattr(row, name) for name in ScenarioState.model_fields}
@@ -112,21 +121,23 @@ class ScenarioService:
                 for name, value in state.model_dump().items():
                     setattr(row, name, value)
                 self.repo.flush(session)
-                result = self._get(session, scenario_id)
+                result = self._get(session, scenario_id, owner_user_id=owner_user_id)
             return result
         except IntegrityError:
             raise Conflict() from None
 
     def capture_state_in_transaction(
-        self, *, session: Session, scenario_id: int
+        self, *, session: Session, scenario_id: int, owner_user_id: int
     ) -> Mapping[str, Any]:
         """Copy authoritative scalar state without validating prediction readiness."""
-        row = self.repo.get_projection(session, scenario_id)
+        row = self.repo.get_projection(session, scenario_id, owner_user_id=owner_user_id)
         if row is None:
             raise NotFound()
         return MappingProxyType(self._public_values(row))
 
-    def require_exists_in_transaction(self, *, session: Session, scenario_id: int) -> None:
+    def require_exists_in_transaction(
+        self, *, session: Session, scenario_id: int, owner_user_id: int
+    ) -> None:
         """Check existence in the caller's transaction without returning ORM state."""
-        if not self.repo.exists(session, scenario_id):
+        if not self.repo.exists(session, scenario_id, owner_user_id=owner_user_id):
             raise NotFound()

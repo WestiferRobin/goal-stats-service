@@ -14,8 +14,8 @@ from alembic.config import Config
 from flask import Flask
 from sqlalchemy import event, func, inspect, select, text
 
-from football.cli import register_commands
-from football.historical_dataset import APPROVED_DATASETS, load_manifest
+from engine.cli import register_commands
+from engine.data.catalog import APPROVED_DATASETS, load_manifest
 from infra.resources.db import Database
 from models.competition import Competition
 from models.match import Match
@@ -65,7 +65,7 @@ def import_target(import_database):
 def pinned_fixture(historical_csv, monkeypatch):
     manifest = historical_csv.write()
     monkeypatch.setattr(
-        "football.historical_import.load_manifest",
+        "engine.data.importer.load_manifest",
         lambda dataset_id="womens-world-cup-2023": manifest,
     )
     return historical_csv
@@ -109,7 +109,28 @@ def scenario_client(import_database, app_factory, postgres_config, monkeypatch):
             )
         )
     monkeypatch.setattr("main.Database", lambda _: import_database)
-    return app_factory(postgres_config).test_client()
+    client = app_factory(postgres_config).test_client()
+    from models.user import User
+    from models.user_session import UserSession
+    from services.auth import hash_password, hash_session_token
+
+    token = "fixture-session-" + uuid4().hex
+    with import_database.transaction() as session:
+        user = User(
+            email="fixture@example.com", password_hash=hash_password("Fixture password 123!")
+        )
+        session.add(user)
+        session.flush()
+        session.add(
+            UserSession(
+                user_id=user.user_id,
+                token_hash=hash_session_token(token),
+                expires_at=datetime.now(UTC) + timedelta(hours=24),
+            )
+        )
+    client.set_cookie("goalstats_session", token, path="/api/v1")
+    client.environ_base["HTTP_X_GOALSTATS_CSRF"] = "1"
+    return client
 
 
 def snapshot(database):
@@ -186,7 +207,7 @@ def edition_source(tmp_path, monkeypatch):
     checksum = hashlib.sha256(payload).hexdigest()
     # Only test source provenance differs. All edition facts and runtime parsing stay strict.
     synthetic = {key: m.model_copy(update={"sha256": checksum}) for key, m in manifests.items()}
-    monkeypatch.setattr("football.historical_import.load_manifest", lambda key: synthetic[key])
+    monkeypatch.setattr("engine.data.importer.load_manifest", lambda key: synthetic[key])
     return tmp_path, synthetic
 
 
@@ -221,7 +242,10 @@ def create(client, body):
 
 @pytest.fixture
 def database(import_database):
+    from models.user import User
+
     with import_database.transaction() as session:
+        session.add(User(user_id=1))
         session.add_all(
             [
                 Team(team_id=i, name=n, name_key=n.lower(), category=c)
@@ -269,7 +293,16 @@ def database(import_database):
 
 
 def scenario(body, **changes):
-    return Scenario(**{**body, "team1_id": 10, "team2_id": 20, "created_at": STAMP, **changes})
+    return Scenario(
+        **{
+            **body,
+            "owner_user_id": 1,
+            "team1_id": 10,
+            "team2_id": 20,
+            "created_at": STAMP,
+            **changes,
+        }
+    )
 
 
 def prediction(scenario_id, **changes):
@@ -291,7 +324,7 @@ def prediction(scenario_id, **changes):
 @pytest.fixture
 def catalog_client(import_database, app_factory, postgres_config, monkeypatch):
     monkeypatch.setattr("main.Database", lambda _: import_database)
-    return app_factory(postgres_config).test_client()
+    return authenticate_feature_client(app_factory(postgres_config).test_client(), import_database)
 
 
 @pytest.fixture
@@ -366,3 +399,50 @@ def pinned_source():
 
     assert verify(source.parent.parent, os.environ.get("TEST_SESSION", "")) == source
     return source
+
+
+def retain_legacy_fixture_records(database):
+    """Prepare pre-auth rows in the disposable fixture before a migration rehearsal.
+
+    Remove only the synthetic fixture login, leaving its scenarios/predictions as
+    ownerless legacy input. Never used by application code or with shared data.
+    """
+    from models.user import User
+    from models.user_session import UserSession
+
+    with database.transaction() as session:
+        users = list(session.scalars(select(User)))
+        assert len(users) == 1 and users[0].email == "fixture@example.com"
+        identity = users[0].user_id
+        for row in session.scalars(select(Scenario).where(Scenario.owner_user_id == identity)):
+            row.owner_user_id = None
+        for row in session.scalars(select(UserSession).where(UserSession.user_id == identity)):
+            session.delete(row)
+        session.flush()
+        session.delete(users[0])
+
+
+def authenticate_feature_client(client, database):
+    """Give feature-contract tests a real PostgreSQL session; guest tests use fresh clients."""
+    from models.user import User
+    from models.user_session import UserSession
+    from services.auth import hash_password, hash_session_token
+
+    token = "fixture-session-" + uuid4().hex
+    with database.transaction() as session:
+        user = User(
+            email=uuid4().hex + "@example.test",
+            password_hash=hash_password("Fixture password 123!"),
+        )
+        session.add(user)
+        session.flush()
+        session.add(
+            UserSession(
+                user_id=user.user_id,
+                token_hash=hash_session_token(token),
+                expires_at=datetime.now(UTC) + timedelta(hours=24),
+            )
+        )
+    client.set_cookie("goalstats_session", token, path="/api/v1")
+    client.environ_base["HTTP_X_GOALSTATS_CSRF"] = "1"
+    return client

@@ -1,7 +1,7 @@
 # Backend deployment
 
 Local Make commands and Compose remain unchanged. Production uses injected environment
-variables, external PostgreSQL/Redis, and Gunicorn; it never reads `.env.local`.
+variables, external PostgreSQL, and Gunicorn; it never reads `.env.local`.
 The default Docker image serves the API. Named `runtime` and `tooling` targets remain available.
 The production build downloads only the approved immutable `results.csv`, verifies its
 SHA-256 against the manifest, and packages it at `/app/data/bootstrap/results.csv`.
@@ -16,7 +16,7 @@ from the packaged historical CSV at the frozen 2026-06-10 cutoff.
 
 ## Local Docker execution
 
-From the backend root, run `make setup` then `make deploy` with Docker running and private local configuration prepared. Deploy builds the application, starts owned PostgreSQL/Redis, applies migrations and starts Docker Flask. It does not deploy to Render or seed historical data. Stop host Flask before switching modes. `make stop` preserves the database volume. See [development](development.md) and [database imports](database.md#historical-imports).
+From the backend root, run `make setup` then `make deploy` with Docker running and private local configuration prepared. Deploy builds the application, starts owned PostgreSQL, applies migrations and starts Docker Flask. It does not deploy to Render or seed historical data. Stop host Flask before switching modes. `make stop` preserves the database volume. See [development](development.md) and [database imports](database.md#historical-imports).
 
 ## Render settings
 
@@ -31,7 +31,7 @@ From the backend root, run `make setup` then `make deploy` with Docker running a
 | Docker Command | `/bin/sh /app/scripts/deployment/start.sh --bootstrap --confirm-production` |
 | Pre-Deploy Command | Leave blank, including on Free |
 | Health check path | `/ready` |
-| Region | Near external PostgreSQL and Redis |
+| Region | Near external PostgreSQL |
 | Disk | None |
 | Auto-deploy | Off initially; manually deploy the reviewed commit |
 | Compute | Free for initial preview; paid compute for sustained availability |
@@ -52,22 +52,18 @@ Set these in Render Environment settings. Examples contain no real credentials.
 | `DATABASE_URL` | `postgresql+psycopg://goalstats_app:REPLACE_ME@db.example.com:5432/goalstats?sslmode=verify-full&sslrootcert=system` |
 | `BOOTSTRAP_EXPECT_HOST` | Exact full external database hostname from the Render database page; must equal the URL host |
 | `BOOTSTRAP_EXPECT_DATABASE` | Exact database name from the Render database page; must equal the URL database |
-| `REDIS_URL` | `rediss://default:REPLACE_ME@cache.example.com:6379/0` |
 | `SERVICE_API_TOKEN` | Random secret, at least 32 printable ASCII characters, no whitespace |
-| `CACHE_KEY_PREFIX` | `goal-stats-service:production:v1` (also the production default) |
-| `CACHE_TTL_SECONDS` | `300` |
 | `OPENAPI_ENABLED` | `false` |
 | `LOG_LEVEL` | `INFO` |
 | `FLASK_SKIP_DOTENV` | `1` |
 
 Let Render supply `PORT` (normally `10000`); Gunicorn and Docker health checks use it,
-with fallback `8000`. Do not set local `APP_PORT`, `HOST_APP_PORT`, `POSTGRES_PORT`, or
-`REDIS_PORT`. `API_FOOTBALL_KEY` is unnecessary for the current API.
+with fallback `8000`. Do not set local `APP_PORT`, `HOST_APP_PORT`, or `POSTGRES_PORT`. `API_FOOTBALL_KEY` is unnecessary for the current API.
 
 Generate the token privately: `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
 Store it in deployment secrets, never source control or browser configuration. Production
-startup and the migration CLI reject a missing/invalid token. Redis may be omitted;
-the API then uses its existing degraded readiness policy.
+startup and the migration CLI reject a missing/invalid token. Redis and its cache
+environment variables are no longer used; readiness depends on PostgreSQL and schema.
 
 URL-encode provider credentials. PostgreSQL accepts `postgresql://` and
 `postgresql+psycopg://`, not `postgres://`, with only supported TLS query parameters.
@@ -80,8 +76,7 @@ with nonexistent paths. HTTPS source downloads use Python's separate OpenSSL lib
 so a successful download alone does not prove libpq can find its trusted roots.
 
 For a private CA, mount a secret certificate and replace `sslrootcert=system` with its
-absolute readable path, such as `/etc/secrets/postgres-ca.pem`. Redis accepts `redis://`
-and `rediss://` without query parameters; use TLS for external connections. Allow Render
+absolute readable path, such as `/etc/secrets/postgres-ca.pem`. Allow Render
 through provider firewalls and check provider connection limits.
 
 **Use Render PostgreSQL's external URL for bootstrap**, including its full hostname.
@@ -113,7 +108,8 @@ and start the matching application after success. The default command only serve
 The additive DDL/index can block reads or writes, and the 3-second statement
 timeout can abort it. No zero-downtime guarantee is made. Downgrade refuses populated
 users or ownership. See the [ownership plan](database.md#migration-preservation).
-This schema change leaves service-token checks and shared-record visibility unchanged.
+Service-token checks remain active. Authentication additionally scopes saved-record
+visibility to verified owners; legacy ownerless records remain stored but inaccessible.
 
 ### Automatic production bootstrap (Free or paid)
 
@@ -160,7 +156,7 @@ Enrichment writes are also locked. Missing/corrupt FIFA evidence fails before mi
 an enrichment conflict rolls back any migrations or historical inserts from that startup.
 Allow time for rating computation before the listener starts; the run is synchronous.
 Old instances may serve reads during deployment, so schema changes must remain compatible.
-Gunicorn never starts on failure. `/ready` retains its database/schema and Redis policy;
+Gunicorn never starts on failure. `/ready` checks database/schema readiness;
 the detailed historical verification runs at each bootstrap, not on every health probe.
 
 Without startup arguments the image only serves; `--migrate` remains available for
@@ -214,13 +210,16 @@ Do not disable TLS verification or migration guards to resolve a failed startup.
 
 Production requires `Authorization: Bearer <SERVICE_API_TOKEN>` on every method except
 GET, HEAD, and OPTIONS. Missing/incorrect credentials return 401 before domain handlers.
-Reads and health endpoints stay public; local/dev/test behavior is unchanged.
+Initial unfiltered catalog reads and health endpoints stay public. Detail/filter reads,
+calculations and saved records independently require a valid user session in every
+environment; the service token does not bypass this. See [access policy](access-policy.md).
 
 Set these **server-only** variables in the frontend deployment:
 
 ```text
 FOOTBALL_API_BASE_URL=https://YOUR-SERVICE.onrender.com
 SERVICE_API_TOKEN=<same secret as backend>
+GOALSTATS_APP_ORIGIN=https://<approved-production-domain>
 ```
 
 The frontend proxy appends `/api/v1`. Its server-side fetch helper must set the backend
@@ -235,7 +234,8 @@ headers.set('Authorization', `Bearer ${process.env.SERVICE_API_TOKEN}`);
 Never use a `NEXT_PUBLIC_` variable or expose the token to the browser. The proxy must
 enforce intended user permissions before forwarding mutations: this token authenticates
 the frontend server, not individual users. Browser calls remain same-origin through the
-proxy; no backend CORS change is required. The frontend repository is not modified here.
+proxy; no backend CORS change is required. The frontend gateway enforces the trusted browser origin and CSRF header; Flask
+remains authoritative for user identity and ownership.
 
 ## Deployment verification
 
@@ -243,14 +243,14 @@ After the approved changes are pushed and Render builds the selected commit:
 
 1. Logs must show Gunicorn listening on `0.0.0.0:<PORT>` without worker boot errors.
 2. `curl -i https://YOUR-SERVICE.onrender.com/health` must return `200 Healthy`.
-3. `curl -i https://YOUR-SERVICE.onrender.com/ready` must return `200 Healthy`, or
-   `200 Degraded` for Redis unavailability. Database/schema failure returns 503.
-   Docker and Render accept both successful readiness states.
+3. `curl -i https://YOUR-SERVICE.onrender.com/ready` must return `200 Healthy`.
+   Database/schema failure returns `503 Unhealthy`.
 4. Logs must report `44 teams, 9 competitions, 348 matches verified`. Catalog teams and
    competitions endpoints must return all 44 teams and all nine editions; empty is a failure.
 5. POST JSON `{}` to `/api/v1/scenarios` without authentication: expect 401.
-   Through the authenticated frontend proxy, expect 400 validation failure. This checks
-   authentication without creating records.
+   Through the frontend proxy with a valid user session and CSRF header, expect 400
+   validation failure. A service token alone still returns 401; a missing CSRF header
+   is rejected with 403. These checks do not create records.
 6. Exercise a valid workflow through the frontend using authorized test data.
 
 Local tests/builds do not verify Render networking, provider credentials/TLS, or frontend
@@ -258,11 +258,10 @@ integration. Record the deployed commit and actual results before declaring it o
 
 ## Planned account release boundary
 
-Current SERVICE_API_TOKEN authenticates the calling application, not an end user.
-No user authentication or ownership enforcement is active. Coordinate the future
-Next-origin cookie policy, trusted origins/CSRF, session transport/storage, expiry,
-revocation, abuse protection and legacy-record handling before private accounts are
-released. Do not introduce unapproved environment names or treat proposals as settings.
+SERVICE_API_TOKEN authenticates the calling application, not an end user.
+Backend user sessions, CSRF, credential limits and ownership checks are implemented.
+The integrated frontend gateway implements [the authentication contract](api.md#authentication-and-saved-record-access). Validate HTTPS/Secure cookies, trusted browser-origin handling,
+session forwarding, shared proxy-IP throttling and private-cache clearing in that integration.
 
 Migrations, backend ownership checks and frontend session behavior must be released
 together or under an explicitly reviewed compatibility plan; an old anonymous write

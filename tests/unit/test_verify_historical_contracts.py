@@ -14,7 +14,7 @@ from verify_historical_contracts import (
     verify_source,
 )
 
-from football.historical_dataset import load_manifest
+from engine.data.catalog import load_manifest
 
 
 def test_all_nine_contracts_and_deterministic_evidence():

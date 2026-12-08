@@ -23,6 +23,7 @@ build/
 dist/
 *.egg-info/
 .DS_Store
+assets/
 
 # Distribute only the approved, checksum-pinned historical source.
 /data/raw/*

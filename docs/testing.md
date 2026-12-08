@@ -18,13 +18,14 @@ integration belongs to the frontend's owned normalized suite.
 
 Domain schema tests follow the existing schema packages; evaluation/research contracts
 and their fingerprints are also covered by the maintained suites.
-Service unit tests remain under `tests/unit/services/`; pure prediction calculations,
+Service unit tests remain under `tests/unit/services/`, with evaluation workflows
+in `tests/unit/services/evaluation/`. Engine tests mirror `src/engine/` under
+`tests/unit/engine/` and `tests/integration/engine/`; pure prediction calculations,
 settings, and shared utilities retain their existing suites. Routers have integration
-tests, with no router unit-test category. Shared Redis resource tests live in
-`tests/unit/infra/resources/test_redis.py` and
-`tests/integration/infra/resources/test_redis.py`; no business cache is implied.
+tests, with no router unit-test category. Redis resource tests and their fixture
+plugin were removed together with the retired provider.
 
-Root `tests/conftest.py` is the only conftest and registers the eight shared fixture
+Root `tests/conftest.py` is the only conftest and registers the shared fixture
 plugins. Function-scoped service doubles and transaction probes live in
 `tests/fixtures/scenarios.py`. Database-backed catalog fixtures, scenario builders,
 CLI helpers and saved-scenario fixtures live in `tests/fixtures/historical_database.py`.
@@ -44,9 +45,9 @@ and orchestration behavior. Schema unit tests mirror request, response and base
 modules where existing assertions warrant them; `schemas/test_common.py` preserves
 the approved schema fingerprints and package export identities.
 
-Historical CLI integration lives in `integration/football/test_cli.py`. Importer,
+Historical CLI integration lives in `integration/engine/test_cli.py`. Importer,
 multi-edition and read-only historical SQL checks live in
-`integration/football/test_historical_import.py`. Script-owned unit tests remain
+`integration/engine/data/test_importer.py`. Script-owned unit tests remain
 explicit exceptions to the `src/` naming mirror. No empty modules are created for
 uncovered source files. Standalone migration tests remain removed; embedded upgrade,
 data-preservation and schema-readiness assertions remain with their owning tests.
@@ -60,8 +61,7 @@ databases, and verify PostgreSQL read-only enforcement. Startup migration tests 
 
 Flask test-client integration tests cover catalog, Scenario and Prediction APIs,
 immutable prediction inputs, history, preview, historical comparisons, safe errors and
-local Swagger assets. Redis integration tests verify cache hits, contents, TTL and
-invalidation. Hypothetical tournament tests cover normalized identities, explicit ratings,
+local Swagger assets and PostgreSQL-only readiness. Hypothetical tournament tests cover normalized identities, explicit ratings,
 bracket bounds, response structure and percentage units. No prototype API is active.
 These read-only operations are checked for unchanged application records and absence
 of database-writing statements; tournament tests do not require a particular random champion.
@@ -78,13 +78,13 @@ Docker/Compose and the repository Python 3.12 `.venv`. It verifies pinned depend
 runs host Ruff lint/format and strict mypy, then executes `tests/unit` and
 `tests/integration` together in one host pytest invocation. Run `make setup` if the
 environment is missing or invalid; testing never installs packages or falls back to
-system Python. Docker runs only disposable PostgreSQL and Redis.
+system Python. Docker runs only disposable PostgreSQL.
 
-Unit tests verify isolated behavior. Integration tests exercise Flask APIs, PostgreSQL,
-Redis and component interactions. Shared fixtures own disposable resources.
+Unit tests verify isolated behavior. Integration tests exercise Flask APIs, PostgreSQL
+and component interactions. Shared fixtures own disposable resources.
 The suite includes application contracts, prediction calculations, migration/schema
 checks, startup/configuration safety, provider ownership and runner cleanup tests.
-State-changing integration tests use disposable PostgreSQL and Redis.
+State-changing integration tests use disposable PostgreSQL.
 `make certify` measures the complete Unit + Integration
 suite with a 95% combined statement-and-branch coverage requirement. `make test`
 continues to run without a coverage gate. See [certification](testing.md) for
@@ -107,9 +107,8 @@ coverage counts; it does not provision resources or run tests.
 ## Infrastructure and isolation
 
 Each run generates a unique `goal-stats-service-test-<24 hex digits>` project and fresh
-credentials for both providers. Providers use tmpfs and Docker-allocated ports bound
-only to `127.0.0.1`, with no persistent volumes. PostgreSQL has a generated user and
-password; Redis requires a separate generated password.
+PostgreSQL credentials. PostgreSQL uses tmpfs and a Docker-allocated port bound
+only to `127.0.0.1`, with no persistent volumes, and a generated user and password.
 Tests never load `.env.local` or fall back to development infrastructure.
 
 Before migrations or fixtures connect, the host verifies provider container IDs,
@@ -130,8 +129,8 @@ integration run exercises real provider ownership and completion cleanup.
 ### Pinned historical source certification
 
 `make test` explicitly selects `-m 'not pinned_source'`: all Unit and Integration tests
-except the one real-source test. `make certify` selects both directories without a marker
-exclusion, including that test in the same coverage/pytest invocation. `pytest.ini` has
+except the five pinned-source tests. `make certify` selects both directories without a marker
+exclusion, including all five tests in the same coverage/pytest invocation. `pytest.ini` has
 no global marker filter; direct full pytest therefore also requires the source/provider
 receipts. There is no separate acceptance command, second pytest stage or global seed.
 
@@ -175,9 +174,9 @@ host without implementing and verifying that support. Dated reports are historic
 The following suites isolate their modules' behavior while retaining existing integration coverage:
 
 - `tests/unit/exceptions/test_handlers.py`
-- `tests/unit/football/test_cli.py`
-- `tests/unit/football/test_historical_import.py`
-- `tests/unit/football/test_scenario_prediction.py`
+- `tests/unit/engine/test_cli.py`
+- `tests/unit/engine/data/test_importer.py`
+- `tests/unit/engine/test_prediction.py`
 - `tests/unit/infra/test_base.py`
 - `tests/unit/schemas/match/test_response.py`
 - `tests/unit/schemas/scenario/test_response.py`
@@ -188,23 +187,21 @@ and `coverage.xml` in its unique ignored report directory and removes that invoc
 raw `.coverage` during exit cleanup, including failure paths. Missing reports, insufficient
 coverage, test failures or cleanup failures prevent PASS; prior failure codes survive cleanup.
 
-## Planned account and ownership acceptance
+## Account and ownership acceptance
 
-After implementation, add guest/User A/User B registration, uniqueness/hash, login,
-expiry, verification and logout/revocation tests; enforce private scenario/prediction
-isolation through real database queries and direct API calls. Test legacy-row policy,
-migration preservation, request/service/user boundaries and concurrent mutation safety.
-Existing disposable-resource ownership checks do not prove end-user ownership.
-Extend all current contracts and regression assertions; never bypass authentication
-globally in fixtures or send automated writes to development/production resources.
-See [Gold Team guide](development.md#gold-team-implementation-guide) and
-[TODO](TODO.md).
+The implemented suites cover guest/User A/User B registration, uniqueness/hash checks,
+login, expiry, verification, logout/revocation and private scenario/prediction isolation
+through real PostgreSQL queries and direct API calls. They also verify legacy-row
+preservation, guarded migrations, request/service/user boundaries and concurrent abuse
+counters. Existing disposable-resource ownership checks remain independent of end-user
+ownership. Saved fixtures authenticate normally; no global authentication bypass is used.
+See [Gold Team guide](development.md#gold-team-implementation-guide) and [TODO](TODO.md).
 
 ## Certification contract
 
 Canonical host certification includes the actual approved Women's World Cup source.
-The current source has 11 application tables, head `f31a6e208b47`, and 17
-football operations. Dated results below retain their original baseline counts. Certification uses disposable infrastructure; it does not
+The current source has 13 application tables, head `b62d8e409a71`, 17
+football operations and four authentication operations. Dated results below retain their original baseline counts. Certification uses disposable infrastructure; it does not
 seed development data or establish production deployment acceptance.
 
 Run `make certify` from the repository root with Docker Desktop/Compose and the
@@ -216,9 +213,9 @@ The shared `scripts/testing/test.sh` accepts zero arguments for test mode or exa
 ### Execution and selection
 
 All Python executes on the host: Ruff lint, Ruff formatting, strict mypy, Alembic,
-pytest and coverage reporting. Docker starts only pinned PostgreSQL and Redis images,
+pytest and coverage reporting. Docker starts only the pinned PostgreSQL image,
 with tmpfs storage and dynamically allocated `127.0.0.1` ports. Each run generates a
-unique project, session, PostgreSQL user/password and independent Redis password.
+unique project, session and PostgreSQL user/password.
 There is no Python runner image build, runner container or Flask container.
 
 The complete `tests/unit` and `tests/integration` selection runs together exactly once
@@ -256,7 +253,7 @@ Subprocess coverage is not implicitly enabled; in-process Flask CLI tests contri
 A version-3 receipt in a private owned session directory binds full container IDs,
 project/session labels, isolated network, tmpfs storage, actual loopback mappings,
 credentials and exact targets. Live Docker metadata is rechecked before owned commands
-and fixture activation. PostgreSQL identity and Redis authentication are verified
+and fixture activation. PostgreSQL identity and authentication are verified
 before running Alembic or pytest. `.env.local` is never loaded for tests.
 
 The supervisor owns each child process group, relays SIGINT/SIGTERM and waits before
@@ -283,3 +280,87 @@ historical source, coverage, migration and enrichment evidence.
 
 Current acceptance requires the supported commands above and successful cleanup.
 Historical runtime counts, old revisions and retired test harnesses are not current instructions.
+
+### Experimental model consolidation
+
+Offline experimental tests now live in `tests/unit/engine/models/`,
+`tests/unit/engine/ratings/test_special.py`, and the evaluation tests
+`test_validation.py`, `test_feasibility.py` and `test_duration_audit.py`.
+The feasibility suite enforces absence of the retired source namespace, the full
+transitive experimental import boundary, engine-to-service dependency direction,
+and eager/new deferred cycle restrictions. Historical `data/research/` package
+names and archived source references remain unchanged.
+
+Reproduction commands remain `PYTHONPATH=src .venv/bin/python -B` followed by
+`scripts/evaluation/build_three_input.py`, `build_special_research.py` or
+`build_duration_audit.py`. These are explicit offline builders that write their
+versioned evidence outputs; use a disposable reproduction checkout and review
+hashes before changing any approval pin. Normal HTTP requests only replay the
+approved experimental artifacts. Test coverage certifies software behavior, not
+prospective scientific validity.
+
+## Authentication integration verification
+
+Focused auth tests use real sessions in owned disposable PostgreSQL: guest/User A/User B
+isolation, ownerless-record denial, registration boundaries, hashes, expiry, rotation,
+logout, CSRF, production service-token checks and concurrent abuse counters. Existing
+saved-record fixtures authenticate normally. Migration rehearsals explicitly prepare
+legacy ownerless fixture rows and retain their row/snapshot assertions; separate tests
+verify auth-bearing records refuse destructive downgrade and failed DDL rolls back.
+The original football schema/spec fingerprints remain frozen; the authenticated
+OpenAPI fingerprint additionally captures new routes and authorization responses.
+Full certification and frontend E2E were completed in the final local run below; hosted deployment remains a separate release gate.
+
+## Final full-stack certification — December 7, 2026
+
+The integrated application passed local semester-submission certification. Backend:
+2,034 tests in `make test`; 2,039 in full `make certify` (1,489 unit + 550 integration,
+zero skipped), with 96.257095% combined statement/branch coverage against the unchanged
+95% gate. Frontend: 535 unit/component tests, 52 lifecycle/configuration checks,
+11 runner-safety checks, two Compose checks, lint, typecheck and production builds;
+54 normalized browser cases, five real-account browser cases and 36 default browser
+cases. Default and unit reruns are overlapping regressions, not additional unique cases.
+
+The normalized Next process now declares its exact trusted loopback origin; isolated
+Home/default browser fixtures declare a guest session. These fixture corrections do
+not weaken origin, CSRF, authentication or coverage checks. The pinned-source backend
+acceptance test retains real owner/session continuity across imports and restart.
+Ten-view captures cover 320, 390, 768 and 1440px. All databases were owned disposable
+PostgreSQL fixtures; no production database was connected.
+
+The sibling `goalstats-full-certification-2026-12-07/` directory contains `report.html`,
+raw logs, exact counts, execution/UTC timings, coverage JSON/XML/JUnit, 40 primary
+screenshots and cleanup/source-preservation receipts. Failed diagnostic attempts remain
+in the report, including the external Docker Desktop interruption and corrected test
+setup failures. This evidence is local and is not a hosted deployment attestation.
+
+## December 7, 2026 — Frontend registration origin regression
+
+The manual `127.0.0.1:3001` failure was a frontend 403 before the request reached
+Flask. Next development normalized its request URL to `localhost`; browser Host,
+Origin and forwarding metadata used `127.0.0.1`. No backend application change or
+CORS relaxation is required. The frontend now validates both local names only in
+development, with matching Host/Origin/port and unchanged CSRF checks.
+
+Frontend `scripts/test-auth.py` verifies the actual backend/database through both
+browser names, and `scripts/test-auth-production.py` builds this runtime with
+APP_ENV=production, a matching service token and an isolated migrated PostgreSQL
+17 database behind a test HTTPS edge. Secure session cookies, registration, login,
+refresh, logout and rejected unsafe requests are verified. This is not hosted
+provider/database-TLS certification. Evidence is in the sibling
+`goalstats-registration-fix-2026-12-07/` report; existing production data is untouched.
+
+## Guest access regression coverage — December 7, 2026
+
+The [approved policy](access-policy.md) replaces anonymous feature interactions with
+public initial previews. Backend router tests use real PostgreSQL sessions for
+protected contract cases; fresh clients verify 401 and unchanged database snapshots.
+Query budgets include two read-only session/user queries while retaining the existing
+domain query limits. Frontend unit fixtures explicitly authenticate interaction cases.
+Real browser tests cover all ten public entry views, disabled guest controls, direct
+Flask/gateway denial, authenticated controls, keyboard protection, session expiration,
+and cross-tab logout. Existing ownership and uncertain-write assertions remain.
+Run the existing owned authentication runner with Node 24: python3 scripts/test-auth.py
+from goal-stats-app. It provisions only disposable owned data. The normalized runner
+additionally exercises authenticated comparisons, prediction workflows, tournaments
+and backtests against historical data. No test timeouts or assertions are relaxed.

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from football.historical_dataset import APPROVED_DATASETS, load_manifest
+from engine.data.catalog import APPROVED_DATASETS, load_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 HDIUTIL = "/usr/bin/hdiutil"

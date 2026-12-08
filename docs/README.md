@@ -12,6 +12,8 @@ Start with the [project README](../README.md) for features and first-run command
 | Schema, relationships, migrations and imports | [Database](database.md) |
 | HTTP contracts and prediction/evaluation semantics | [API](api.md) |
 
-The single [Gold Team guide](development.md#gold-team-implementation-guide) covers planned authentication. Policies remain unresolved until agreed. [Source provenance](../data/README.md), [verification evidence](../data/verification/README.md), and versioned evaluation/research packages remain beside their data. Checksum-pinned package documentation is historical evidence and must not be rewritten for navigation cleanup.
+The single [Gold Team guide](development.md#gold-team-implementation-guide) documents authentication implementation and acceptance; approved policies are recorded in [API contracts](api.md#authentication-and-saved-record-access). [Source provenance](../data/README.md), [verification evidence](../data/verification/README.md), and versioned evaluation/research packages remain beside their data. Checksum-pinned package documentation is historical evidence and must not be rewritten for navigation cleanup.
 
 Cross-repository links target the final `master` documentation paths and require publication of both repositories. Local files alone do not establish remote availability.
+
+Current guest/authenticated boundaries: [approved access policy and manual verification](access-policy.md).

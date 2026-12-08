@@ -47,7 +47,6 @@ export TEST_PROJECT="$project"
 export TEST_SESSION=$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')
 export POSTGRES_USER="test_$("$python" -B -c 'import secrets; print(secrets.token_hex(12))')"
 export POSTGRES_PASSWORD="test-$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')"
-export="test-$("$python" -B -c 'import secrets; print(secrets.token_hex(24))')"
 [[ ! -L .host-sessions ]] || { echo 'Unsafe session directory.' >&2; exit 2; }
 mkdir -p .host-sessions
 temporary=$(mktemp -d "$root/.host-sessions/${project}.XXXXXX")

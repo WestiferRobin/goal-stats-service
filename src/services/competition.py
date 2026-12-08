@@ -4,7 +4,7 @@
 import secrets
 from typing import Any
 
-from football.engine import Team, simulate_tournament
+from engine.base import Team, simulate_tournament
 from infra.repositories.competition import CompetitionRepository
 from schemas.competition import CatalogCompetitionResponse
 from schemas.competition.request import TournamentRequest

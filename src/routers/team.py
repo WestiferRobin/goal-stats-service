@@ -15,7 +15,11 @@ from services.team import TeamService
 def create_team_blueprint(team_service: TeamService) -> APIBlueprint:
     """Attach domain routes using this application's injected service."""
     api = APIBlueprint(
-        "team", __name__, url_prefix="/api/v1", abp_tags=[Tag(name="team")], abp_responses=errors()
+        "team",
+        __name__,
+        url_prefix="/api/v1",
+        abp_tags=[Tag(name="team")],
+        abp_responses={**errors(), "401": errors()["default"], "403": errors()["default"]},
     )
     api.before_request(object_body)
 

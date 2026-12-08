@@ -5,7 +5,7 @@
 GoalStats is Team Squared's CS 514 women's football analytics application. This
 repository owns the Flask API, football calculations, PostgreSQL data, migrations
 and explicit import tools. The sibling [goal-stats-app](https://github.com/WestiferRobin/goal-stats-app/blob/master/README.md)
-provides the eight-view Next.js website.
+provides the ten-view Next.js website, including Login and Register.
 
 ## Features
 
@@ -17,15 +17,21 @@ are labeled and do not establish prospective forecasting accuracy.
 
 ## Technology Stack
 
-Python **3.12**, Flask, Pydantic, SQLAlchemy, Alembic, PostgreSQL and Gunicorn;
-optional Redis provides bounded best-effort cache infrastructure. Versions are pinned
-in `requirements.txt`. Redis is not an implemented session store.
+Python **3.12**, Flask, Pydantic, SQLAlchemy, Alembic, PostgreSQL and Gunicorn.
+Versions are pinned in `requirements.txt`. Redis is no longer a runtime dependency.
 
 ## Architecture
 
 ```text
 Next.js gateway → Flask routes → schemas → services → repositories → SQLAlchemy → PostgreSQL
 ```
+
+The `src/engine/` package groups calculations, historical data, bootstrap,
+evaluation, computational models and ratings. Experimental implementations retain
+their research-only eligibility and run offline; the application replays pinned
+research artifacts through its evaluation services. `src/models/` remains the
+database model package, separate from `src/engine/models/`. Evaluation workflows live in
+`src/services/evaluation/`; the other domain services retain their singular modules.
 
 The application factory constructs resources and injects services into blueprints.
 Schemas validate inputs; services own business decisions, serialization and
@@ -69,7 +75,7 @@ make run
 ```
 
 Setup creates `.env.local` only if missing, prepares `.venv`/pinned dependencies and
-images, and starts nothing. Run starts local PostgreSQL/Redis, applies migrations and
+images, and starts nothing. Run starts local PostgreSQL, applies migrations and
 launches foreground host Flask. Keep existing configuration and database passwords.
 For a nondefault Python executable, use `make setup PYTHON=/path/to/python3.12` and
 the same override on subsequent lifecycle commands. Ctrl+C stops Flask; providers remain.
@@ -100,9 +106,9 @@ run sequentially. Detailed contracts are in [development and environment](docs/d
 
 ## Testing
 
-`make test` uses the prepared Python environment and owned disposable PostgreSQL/Redis,
+`make test` uses the prepared Python environment and owned disposable PostgreSQL,
 never `.env.local` or development data. It runs Ruff, formatting, mypy and unit/integration
-tests, excluding only the real pinned-source case. `make certify` includes that case,
+tests, excluding only the pinned-source cases. `make certify` includes those cases,
 requires its supported read-only source mounting environment and enforces coverage
 and cleanup. See [testing and certification](docs/testing.md).
 
@@ -125,11 +131,12 @@ not certify current hosted deployment. No credentials belong in documentation.
 
 ## Project Status
 
-The source schema has **11 application tables** at Alembic head **f31a6e208b47**.
-`users` currently contains an identity and timestamp; scenarios have a nullable owner
-relationship. These are preparation only: **registration, sessions and user ownership
-enforcement are not implemented**. Current saved records are shared. See [TODO](docs/TODO.md).
+The source schema has **13 application tables** at Alembic head **b62d8e409a71**.
+Registration, login, current-user verification and logout use PostgreSQL-backed
+24-hour sessions. Saved scenarios and predictions require the owning user's session;
+legacy ownerless records remain stored but inaccessible through those APIs.
+See [authentication contracts](docs/api.md#authentication-and-saved-record-access).
 
-Authentication is the remaining Tasks 13–14 workstream. Its credential, session, API
-and legacy-record policies must be coordinated before implementation; prior proposals
-are not established contracts. Final application validation follows that implementation.
+Backend integration includes CSRF and shared credential-abuse protections. The integrated
+frontend adopts the session and CSRF contracts. See [testing](docs/testing.md) and
+[TODO](docs/TODO.md) for current certification evidence and remaining hosted-release gates.

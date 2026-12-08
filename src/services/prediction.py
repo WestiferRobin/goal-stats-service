@@ -6,8 +6,8 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import Conflict, HTTPException, NotFound
 
+from engine.prediction import predict_inputs, predict_state
 from exceptions.base import DomainError, PredictionGenerationError
-from football.scenario_prediction import predict_inputs, predict_state
 from infra.repositories.prediction import PredictionRepository
 from models.prediction import Prediction
 from schemas.prediction import (
@@ -56,11 +56,11 @@ class PredictionService:
         self.scenario_service = scenario_service
         self.team_service = team_service
 
-    def _load_scenario(self, scenario_id: int) -> dict[str, Any]:
+    def _load_scenario(self, scenario_id: int, *, owner_user_id: int) -> dict[str, Any]:
         with self.repo.transaction() as session:
             return dict(
                 self.scenario_service.capture_state_in_transaction(
-                    session=session, scenario_id=scenario_id
+                    session=session, scenario_id=scenario_id, owner_user_id=owner_user_id
                 )
             )
 
@@ -105,16 +105,16 @@ class PredictionService:
             output=SavedEngineOutput.model_validate(output),
         ).model_dump(mode="json")
 
-    def generate(self, scenario_id: int) -> dict[str, Any]:
+    def generate(self, scenario_id: int, *, owner_user_id: int) -> dict[str, Any]:
         try:
-            return self._generate(scenario_id)
+            return self._generate(scenario_id, owner_user_id=owner_user_id)
         except (DomainError, HTTPException):
             raise
         except Exception:
             raise PredictionGenerationError() from None
 
-    def _generate(self, scenario_id: int) -> dict[str, Any]:
-        inputs = self._capture(self._load_scenario(scenario_id))
+    def _generate(self, scenario_id: int, *, owner_user_id: int) -> dict[str, Any]:
+        inputs = self._capture(self._load_scenario(scenario_id, owner_user_id=owner_user_id))
         # The SELECT transaction has ended. No locks/connections are held during computation.
         output = SavedEngineOutput.model_validate(predict_inputs(inputs))
         if (output.team1, output.team2, output.minute, output.status) != (
@@ -139,6 +139,9 @@ class PredictionService:
         )
         try:
             with self.repo.transaction() as session:
+                self.scenario_service.require_exists_in_transaction(
+                    session=session, scenario_id=scenario_id, owner_user_id=owner_user_id
+                )
                 row = Prediction(
                     scenario_id=scenario_id,
                     model_version=output.model,
@@ -159,19 +162,27 @@ class PredictionService:
             # A concurrent external deletion may remove the FK after the read transaction.
             raise Conflict() from None
 
-    def get(self, prediction_id: int) -> dict[str, Any]:
+    def get(self, prediction_id: int, *, owner_user_id: int) -> dict[str, Any]:
         with self.repo.transaction() as session:
-            row = self.repo.get_by_id(session, prediction_id)
+            row = self.repo.get_by_id(session, prediction_id, owner_user_id=owner_user_id)
             if row is None:
                 raise NotFound()
             return self._response(row)
 
-    def history(self, scenario_id: int, query: PredictionHistoryQuery) -> list[dict[str, Any]]:
+    def history(
+        self, scenario_id: int, query: PredictionHistoryQuery, *, owner_user_id: int
+    ) -> list[dict[str, Any]]:
         with self.repo.transaction() as session:
             self.scenario_service.require_exists_in_transaction(
-                session=session, scenario_id=scenario_id
+                session=session, scenario_id=scenario_id, owner_user_id=owner_user_id
             )
-            rows = self.repo.history(session, scenario_id, limit=query.limit, offset=query.offset)
+            rows = self.repo.history(
+                session,
+                scenario_id,
+                owner_user_id=owner_user_id,
+                limit=query.limit,
+                offset=query.offset,
+            )
             return [self._response(row) for row in rows]
 
     def preview(self, body: PredictionPreview) -> dict[str, Any]:

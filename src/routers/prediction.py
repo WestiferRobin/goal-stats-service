@@ -5,6 +5,7 @@ from flask_openapi3.blueprint import APIBlueprint
 from flask_openapi3.models.tag import Tag
 from werkzeug.exceptions import BadRequest
 
+from routers.auth import current_user_id
 from routers.openapi import created_response, errors
 from schemas.prediction import (
     PredictionHistoryQuery,
@@ -26,6 +27,8 @@ def create_predictions_blueprint(service: PredictionService) -> APIBlueprint:
         abp_tags=[Tag(name="saved predictions")],
         abp_responses={
             **errors(),
+            "401": errors()["default"],
+            "403": errors()["default"],
             "404": errors()["default"],
             "409": errors()["default"],
             "500": errors()["default"],
@@ -47,7 +50,7 @@ def create_predictions_blueprint(service: PredictionService) -> APIBlueprint:
         """
         if request.get_data() or request.args:
             raise BadRequest()
-        result = service.generate(path.scenario_id)
+        result = service.generate(path.scenario_id, owner_user_id=current_user_id())
         response = jsonify(result)
         response.status_code = 201
         response.headers["Location"] = url_for(
@@ -63,12 +66,12 @@ def create_predictions_blueprint(service: PredictionService) -> APIBlueprint:
         an existing scenario with no predictions returns []. Results include immutable inputs
         and saved output; retrieval never reruns the engine or reads current team ratings.
         """
-        return jsonify(service.history(path.scenario_id, query))
+        return jsonify(service.history(path.scenario_id, query, owner_user_id=current_user_id()))
 
     @api.get("/predictions/<prediction_id>", responses={200: SavedPredictionResponse})
     def get(path: PredictionPath) -> Response:
         """Read one persisted prediction and its effective input snapshot; 404 if absent."""
-        return jsonify(service.get(path.prediction_id))
+        return jsonify(service.get(path.prediction_id, owner_user_id=current_user_id()))
 
     @api.post("/predictions/preview", responses={200: SavedEngineOutput})
     def preview(body: PredictionPreview) -> Response:

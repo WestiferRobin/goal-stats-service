@@ -3,7 +3,8 @@
 GoalStats is a single Flask application with explicit domain services and PostgreSQL
 persistence. It implements 17 football operations, including evaluation/backtesting,
 and versioned ranking/rating enrichment. The pure football engine has no Flask or
-provider dependency. Authentication remains planned; see [TODO](TODO.md).
+provider dependency. Four authentication operations, PostgreSQL sessions and saved-record
+ownership are implemented; see [TODO](TODO.md).
 
 ## Request flow and responsibilities
 
@@ -26,17 +27,22 @@ Browser → Next.js gateway → Flask blueprint → Pydantic request schema
 
 - models/: One declarative Base, relational keys/checks/indexes; database enforcement complements request validation
 
-- infra/resources/: App-owned engine/session factory and optional Redis resource; bounded failure/cleanup behavior
+- infra/resources/: App-owned database engine/session factory; bounded failure/cleanup behavior
 
 - settings/: Typed concern-specific configuration; explicit local/application loading, no process-wide dotenv mutation
 
 - exceptions/: Safe HTTP/domain error translation without exposing database details or credentials
 
-- football/, research/: Calculations, source import/provenance and explicitly scoped research/evidence logic
+- engine/: Calculations, source import/provenance, experimental models and evidence validation
 
 Team, Competition, Match, Scenario and Prediction services have singular modules;
-EvaluationService dispatches the approved evaluation workflows with supporting
-pilot/full/recovery/research services. Factories inject concrete dependencies. Flat
+`services/evaluation/base.py` defines EvaluationService and dispatches the approved
+evaluation workflows with supporting pilot/full/recovery/research modules in the
+same package. `engine/` groups core calculations in `base.py` and `prediction.py`,
+with `data/`, `bootstrap/`, `evaluation/`, `models/` and `ratings/` subpackages. Package
+initializers are inert; callers import implementation modules directly, and
+evaluation dispatch retains its deferred imports. Factories inject concrete
+dependencies. Flat
 `src/` is the Python import root, not a `src` package; schemas export their public
 contracts through domain package initializers. There is no generic repository,
 custom UnitOfWork, asynchronous ORM, queue or separate auth microservice.
@@ -70,18 +76,17 @@ clients must reconcile uncertain writes rather than automatically repeat them.
 Simulation/evaluation likewise avoid holding database connections through computation.
 These boundaries protect integrity and reproducibility without long-running locks.
 
-## Redis and readiness
+## Database and readiness
 
 PostgreSQL remains authoritative. No normalized entity cache is currently required:
 mutable scenario reads must be current, and predictions already store their outputs.
-RedisCache is optional, bounded best-effort infrastructure; failures produce fallback
-and deletion failure can leave an entry until TTL. It is not a reliable session or
-revocation store. Add caching only for demonstrated demand with explicit invalidation.
+Redis infrastructure has been removed. Add caching only for demonstrated demand
+with explicit invalidation; no cache or session store is introduced by this removal.
 
 `/health` is provider-independent liveness. `/ready` verifies database identity and
 exact migration head, then reads selected models (including ranking releases/rating
-runs); it is not exhaustive constraint/index validation. Redis failure permits
-`200 Degraded`; database/schema failure returns 503. Real migration/schema tests
+runs); it is not exhaustive constraint/index validation. Readiness returns
+`200 Healthy` or `503 Unhealthy` for database/schema failure. Real migration/schema tests
 supply the stronger integrity checks. Engines are constructed lazily, not connected
 or migrated merely by importing application modules.
 
@@ -93,12 +98,19 @@ construction does not migrate or seed; local lifecycle commands prepare schema,
 and explicit production migration/bootstrap modes have their own guards.
 See [environment](development.md), [development](development.md) and [Render](deployment.md).
 
-Production Flask currently checks SERVICE_API_TOKEN on non-GET/HEAD/OPTIONS requests.
-Next supplies this credential server-side. It identifies the service, not an end
-user: saved reads/writes are currently shared. No user session, credential hashing,
-owner-scoped authorization or private-cache lifecycle is implemented. The
-[Gold Team guide](development.md#gold-team-implementation-guide) describes remaining
-requirements without treating proposed contracts as approved.
+Production Flask checks SERVICE_API_TOKEN on non-GET/HEAD/OPTIONS requests.
+The gateway supplies this credential server-side; it never grants an end-user identity.
+Flask independently verifies opaque PostgreSQL sessions and passes the actor explicitly
+through saved-record services into owner-filtered repository queries. Filters precede
+pagination; predictions inherit authorization from their scenario. Null owners are
+preserved and inaccessible, with no automatic claiming or reassignment.
+
+Authentication uses salted scrypt hashes, SHA-256 digests of random session tokens,
+24-hour expiration, login rotation and server-side logout revocation. PostgreSQL atomic
+upserts enforce credential limits across workers before password verification. CSRF
+requires a custom header plus browser origin/Fetch Metadata checks, without CORS grants.
+Auth and saved-record responses are private (`Cache-Control: no-store`, `Vary: Cookie`).
+See [API policies](api.md#authentication-and-saved-record-access) for limits and gateway duties.
 
 ## Testing rationale
 
@@ -116,13 +128,33 @@ src/
 ├── routers/, schemas/       # HTTP and validation
 ├── services/                # Business rules and transactions
 ├── infra/repositories/      # Queries and persistence
-├── infra/resources/         # Database and optional Redis resources
+├── infra/resources/         # Database resources
 ├── models/                  # SQLAlchemy schema
 ├── settings/, exceptions/   # Configuration and safe failures
-└── football/, research/     # Calculations and approved evidence
+└── engine/                  # Calculations, experimental models and approved evidence
 alembic/versions/            # Preserving forward migrations
 tests/                      # Unit/integration tests and owned fixtures
 scripts/                    # Development, testing, import and export tools
 ```
 
 See [database](database.md) for the complete schema, relationship map and preservation policy. Flat `src/` imports and explicit service construction keep dependencies visible and allow isolated domain tests without framework globals.
+
+## Experimental calculations and evidence ownership
+
+`engine/models/three_input.py` contains the offline A/B/C experimental predictors;
+`engine/ratings/special.py` contains evidence-gated Star Power and Clutch aggregation.
+`engine/evaluation/validation.py`, `feasibility.py` and `duration_audit.py` conduct
+offline experiments and inventories. They import shared pinned evidence loaders
+from `engine/evaluation/evidence.py`, not application services. Canonical hashes,
+cutoff checks and fail-closed validation remain part of those loaders. Service
+adapters retain their existing package and HTTP orchestration interfaces.
+
+The five experimental modules are not dependencies of runtime application modules,
+even through deferred or transitive imports. `services/evaluation/research.py`
+remains the runtime adapter for pinned `data/research/` predictions and diagnostics;
+HTTP requests do not execute experimental builders, calibration or bootstrap runs.
+The separate `engine/evaluation/duration.py` interface still reports evidence
+blockers and never produces validated 80-minute predictions. Moving code does not
+promote models: retrospective classifications, missing-input exclusions and
+production-ineligibility remain unchanged. Database persistence models remain in
+`src/models/`; `engine/models/` means computational prediction models.

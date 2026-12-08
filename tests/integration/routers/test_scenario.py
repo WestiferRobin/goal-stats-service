@@ -46,6 +46,11 @@ def test_create_reopen_update_and_new_app(
     # Dispose pooled connections and reopen through an independent application instance.
     import_database.dispose()
     second = app_factory(postgres_config).test_client()
+    second.set_cookie(
+        "goalstats_session",
+        client.get_cookie("goalstats_session", path="/api/v1").value,
+        path="/api/v1",
+    )
     assert second.get(response.headers["Location"]).json == updated.json
     with import_database.transaction() as session:
         row = session.get(Scenario, saved["scenario_id"])
@@ -246,7 +251,9 @@ def test_failures_roll_back_without_leaking_details(scenario_client, scenario_bo
 @pytest.mark.postgres
 def test_conflict_rolls_back(scenario_client, scenario_body, monkeypatch):
     def fail(session):
-        raise IntegrityError("private sql", {}, Exception("secret"))
+        # Fail the scenario commit, after the independent session-authentication read.
+        if any(isinstance(row, Scenario) for row in session.identity_map.values()):
+            raise IntegrityError("private sql", {}, Exception("secret"))
 
     event.listen(Session, "before_commit", fail)
     try:

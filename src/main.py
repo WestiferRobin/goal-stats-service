@@ -36,15 +36,17 @@ from flask_openapi3.openapi import OpenAPI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from engine.cli import register_commands
 from exceptions.handlers import problem, register_error_handlers, request_validation
-from football.cli import register_commands
 from infra.repositories.competition import CompetitionRepository
 from infra.repositories.evaluation import EvaluationRepository
 from infra.repositories.match import MatchRepository
 from infra.repositories.prediction import PredictionRepository
 from infra.repositories.scenario import ScenarioRepository
 from infra.repositories.team import TeamRepository
+from infra.repositories.user import UserRepository
 from infra.resources.db import Database, is_ready
+from routers.auth import create_auth_blueprint, install_authentication
 from routers.competition import create_competition_blueprint
 from routers.evaluation import create_evaluation_blueprint
 from routers.infra import create_health_blueprint
@@ -54,8 +56,9 @@ from routers.prediction import create_predictions_blueprint
 from routers.scenario import create_scenarios_blueprint
 from routers.team import create_team_blueprint
 from schemas.problem import ProblemDetailSchema
+from services.auth import AuthService
 from services.competition import CompetitionService
-from services.evaluation import EvaluationService
+from services.evaluation.base import EvaluationService
 from services.match import MatchService
 from services.prediction import PredictionService
 from services.scenario import ScenarioService
@@ -109,6 +112,9 @@ def create_app(config: Settings | Mapping[str, str] | None = None) -> Flask:
     app.extensions["goalstats_settings"] = settings
     app.extensions["goalstats_database"] = database
 
+    auth_service = AuthService(repo=UserRepository(database))
+    install_authentication(app, auth_service)
+
     team_repo = TeamRepository(database)
     competition_repo = CompetitionRepository(database)
     match_repo = MatchRepository(database)
@@ -140,6 +146,11 @@ def create_app(config: Settings | Mapping[str, str] | None = None) -> Flask:
     )
 
     app.register_api(create_health_blueprint(database))
+    app.register_api(
+        create_auth_blueprint(
+            auth_service, secure_cookie=settings.core.app_env == Environment.PRODUCTION
+        )
+    )
     app.register_api(create_team_blueprint(team_service))
     app.register_api(create_competition_blueprint(competition_service))
     app.register_api(create_match_blueprint(match_service))
