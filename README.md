@@ -1,5 +1,19 @@
 # GoalStats backend
 
+## Submission archive and production status
+
+The [public Project archive](https://goal-stats-app.vercel.app/project) hosts all six
+Phase 1 and six Phase 2 PDF deliverables directly in the frontend. Phase 1 preserves
+historical submitted content; Phase 2 reflects the approved final documentation.
+The backend references this archive and does not duplicate its PDFs.
+
+Focused production checks on December 7, 2026 passed registration, login, session
+persistence, protected workspaces, saved-record persistence through a separate login,
+and logout. Frontend authentication fix `b5f9987` retains exact-origin, CSRF and
+secure-cookie protections. These results do not resolve the two earlier browser
+test timeouts or establish the exact Render revision, production migration identity,
+or backup/restore evidence. See [release notes](docs/release.md).
+
 ## Overview
 
 GoalStats is Team Squared's CS 514 women's football analytics application. This
