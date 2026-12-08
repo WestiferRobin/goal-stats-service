@@ -19,7 +19,7 @@ def create_competition_blueprint(competition_service: CompetitionService) -> API
         __name__,
         url_prefix="/api/v1",
         abp_tags=[Tag(name="competition")],
-        abp_responses=errors(),
+        abp_responses={**errors(), "401": errors()["default"], "403": errors()["default"]},
     )
     api.before_request(object_body)
 

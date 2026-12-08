@@ -22,7 +22,7 @@ def original_contract(spec):
         assert set(operations) == {method}
         assert {"401", "403", "429"} <= operations[method]["responses"].keys()
     for path, operations in spec["paths"].items():
-        if path.startswith(("/api/v1/scenarios", "/api/v1/predictions")):
+        if path.startswith("/api/v1/"):
             for operation in operations.values():
                 for status in ("401", "403"):
                     assert operation["responses"].pop(status) == operation["responses"]["default"]

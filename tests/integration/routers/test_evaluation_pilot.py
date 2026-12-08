@@ -13,7 +13,7 @@ from engine.ratings import base as team_ratings
 from infra.repositories.evaluation import EvaluationRepository
 from schemas.evaluation.request import PILOT_DATASET
 from services.evaluation.pilot import ROOT, load_pilot
-from tests.fixtures.historical_database import snapshot
+from tests.fixtures.historical_database import authenticate_feature_client, snapshot
 
 
 @pytest.mark.postgres
@@ -28,7 +28,9 @@ def test_real_pilot_replay_and_database_preservation(
     rows = team_ratings.read_results(pinned_source.read_bytes())
     monkeypatch.setattr("services.evaluation.base.approved_source", lambda: rows)
     monkeypatch.setattr("main.Database", lambda _: import_database)
-    client = app_factory(postgres_config).test_client()
+    client = authenticate_feature_client(
+        app_factory(postgres_config).test_client(), import_database
+    )
     url = "/api/v1/evaluations/backtests"
     body = {"dataset_id": PILOT_DATASET, "limit": 2}
     before = snapshot(import_database)

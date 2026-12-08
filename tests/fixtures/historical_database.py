@@ -324,7 +324,7 @@ def prediction(scenario_id, **changes):
 @pytest.fixture
 def catalog_client(import_database, app_factory, postgres_config, monkeypatch):
     monkeypatch.setattr("main.Database", lambda _: import_database)
-    return app_factory(postgres_config).test_client()
+    return authenticate_feature_client(app_factory(postgres_config).test_client(), import_database)
 
 
 @pytest.fixture
@@ -420,3 +420,29 @@ def retain_legacy_fixture_records(database):
             session.delete(row)
         session.flush()
         session.delete(users[0])
+
+
+def authenticate_feature_client(client, database):
+    """Give feature-contract tests a real PostgreSQL session; guest tests use fresh clients."""
+    from models.user import User
+    from models.user_session import UserSession
+    from services.auth import hash_password, hash_session_token
+
+    token = "fixture-session-" + uuid4().hex
+    with database.transaction() as session:
+        user = User(
+            email=uuid4().hex + "@example.test",
+            password_hash=hash_password("Fixture password 123!"),
+        )
+        session.add(user)
+        session.flush()
+        session.add(
+            UserSession(
+                user_id=user.user_id,
+                token_hash=hash_session_token(token),
+                expires_at=datetime.now(UTC) + timedelta(hours=24),
+            )
+        )
+    client.set_cookie("goalstats_session", token, path="/api/v1")
+    client.environ_base["HTTP_X_GOALSTATS_CSRF"] = "1"
+    return client

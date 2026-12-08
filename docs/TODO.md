@@ -116,3 +116,13 @@ Backend/frontend authentication integration and final local application certific
 - Backend authentication/CORS/application code remains unchanged. Revalidated through actual browser/database integration and an isolated production-mode Docker runtime; see frontend regression runner and sibling `goalstats-registration-fix-2026-12-07/` evidence.
 - Keep production CSRF, ownership, service-token and cookie protections unchanged; hosted release gates remain pending.
 - Focused backend authentication unit verification: 28 passed. Production-mode runtime migration, readiness, browser authentication and Secure cookies passed against a newly owned PostgreSQL database; no backend application changes were necessary.
+
+## Approved guest policy — December 7, 2026
+
+- [x] Compare prior public-interaction requirements and record the approved stricter [access policy](access-policy.md).
+- [x] Protect selections, filters, details, calculations and saved workflows across four preview views; preserve the other six views.
+- [x] Enforce sessions independently in Flask and forward credentials through the existing gateway.
+- [x] Reset Teams alongside other feature state on logout, expiry and account changes.
+- [x] Complete focused backend and real-browser regression evidence: 344 backend integration tests, 573 frontend unit tests, 7 real account/policy cases, 54 normalized feature cases, 36 default regressions, and both launcher/origin checks passed. Lint, formatting, type checks and production build passed.
+
+- [x] Correct saved-scenario Save readiness: wait for the team catalog before validation/PATCH; deterministic delayed-catalog regression preserves the no-replay guarantees.

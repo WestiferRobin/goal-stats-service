@@ -349,3 +349,18 @@ APP_ENV=production, a matching service token and an isolated migrated PostgreSQL
 refresh, logout and rejected unsafe requests are verified. This is not hosted
 provider/database-TLS certification. Evidence is in the sibling
 `goalstats-registration-fix-2026-12-07/` report; existing production data is untouched.
+
+## Guest access regression coverage — December 7, 2026
+
+The [approved policy](access-policy.md) replaces anonymous feature interactions with
+public initial previews. Backend router tests use real PostgreSQL sessions for
+protected contract cases; fresh clients verify 401 and unchanged database snapshots.
+Query budgets include two read-only session/user queries while retaining the existing
+domain query limits. Frontend unit fixtures explicitly authenticate interaction cases.
+Real browser tests cover all ten public entry views, disabled guest controls, direct
+Flask/gateway denial, authenticated controls, keyboard protection, session expiration,
+and cross-tab logout. Existing ownership and uncertain-write assertions remain.
+Run the existing owned authentication runner with Node 24: python3 scripts/test-auth.py
+from goal-stats-app. It provisions only disposable owned data. The normalized runner
+additionally exercises authenticated comparisons, prediction workflows, tournaments
+and backtests against historical data. No test timeouts or assertions are relaxed.

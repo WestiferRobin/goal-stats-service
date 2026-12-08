@@ -94,7 +94,9 @@ def evaluation_client(import_database, app_factory, postgres_config, monkeypatch
     monkeypatch.setattr("main.EvaluationService", lambda repo: service)
     app = app_factory(postgres_config)
     app.extensions["evaluation_under_test"] = service
-    return app.test_client()
+    from tests.fixtures.historical_database import authenticate_feature_client
+
+    return authenticate_feature_client(app.test_client(), import_database)
 
 
 def test_endpoint_unavailable_schema_and_no_persistence(evaluation_client, import_database):
@@ -180,14 +182,22 @@ def test_size_limit_and_safe_errors(evaluation_client, monkeypatch):
     assert "/private" not in response.text
 
 
-def test_production_auth_and_openapi(app_factory, explicit_config, monkeypatch):
+@pytest.mark.postgres
+def test_production_auth_and_openapi(app_factory, postgres_config, import_database, monkeypatch):
     token = "test-only-evaluation-token-0123456789"
-    app = app_factory({**explicit_config, "APP_ENV": "production", "SERVICE_API_TOKEN": token})
+    monkeypatch.setattr("main.Database", lambda _: import_database)
+    app = app_factory({**postgres_config, "APP_ENV": "production", "SERVICE_API_TOKEN": token})
     monkeypatch.setattr(
         EvaluationService, "evaluate", lambda self, body: {"authenticated_test_probe": True}
     )
     client = app.test_client()
     assert client.post(URL, json=BODY).status_code == 401
+    assert (
+        client.post(URL, json=BODY, headers={"Authorization": "Bearer " + token}).status_code == 401
+    )
+    from tests.fixtures.historical_database import authenticate_feature_client
+
+    authenticate_feature_client(client, import_database)
     assert client.post(URL, json=BODY, headers={"Authorization": "Bearer " + token}).json == {
         "authenticated_test_probe": True
     }

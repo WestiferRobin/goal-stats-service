@@ -176,7 +176,11 @@ PRIVATE_DETAILS = (
 )
 @pytest.mark.postgres
 def test_malformed_json_uses_problem_details(error_app, scenario_client, path):
-    client = scenario_client if path == "/api/v1/scenarios" else error_app.test_client()
+    client = (
+        scenario_client
+        if path in {"/api/v1/scenarios", "/api/v1/predictions/preview"}
+        else error_app.test_client()
+    )
     response = client.post(path, data="{broken private_password", content_type="application/json")
     assert response.status_code == 400
     assert response.mimetype == "application/problem+json"

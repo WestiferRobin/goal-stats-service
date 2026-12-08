@@ -135,22 +135,37 @@ def current_user_id() -> int:
 
 
 def install_authentication(app: Flask, service: AuthService) -> None:
-    """Protect saved records and browser mutations without enabling cross-origin access.
+    """Protect feature interactions and browser mutations without enabling cross-origin access.
 
     A required custom header makes cross-origin requests preflight; this API grants
     no CORS permissions. Origin/Fetch Metadata add independent browser checks.
     A service token authenticates the gateway, never an end-user or record owner.
     """
 
-    def saved_endpoint() -> bool:
-        return request.blueprint == "scenarios" or (
-            request.blueprint == "saved_predictions"
-            and request.endpoint != "saved_predictions.preview"
-        )
+    def protected_endpoint() -> bool:
+        if request.blueprint not in {
+            "team",
+            "match",
+            "competition",
+            "evaluation",
+            "scenarios",
+            "saved_predictions",
+        }:
+            return False
+        if request.endpoint in {"team.catalog_teams", "competition.catalog_competitions"}:
+            return bool(request.args)
+        if request.endpoint == "match.catalog_matches":
+            # Only the unchanged initial catalog page is a public preview.
+            defaults = {"limit": "50", "offset": "0"}
+            return any(
+                key not in defaults or values != [defaults[key]]
+                for key, values in request.args.lists()
+            )
+        return True
 
     @app.before_request
     def authenticate_request() -> None:
-        protected = saved_endpoint()
+        protected = protected_endpoint()
         if protected and request.method != "OPTIONS":
             user = service.get_current_user(request.cookies.get(SESSION_COOKIE_NAME, ""))
             g.goalstats_user_id = user["user_id"]
@@ -169,7 +184,7 @@ def install_authentication(app: Flask, service: AuthService) -> None:
 
     @app.after_request
     def private_response(response: Response) -> Response:
-        if saved_endpoint() or request.blueprint == "auth":
+        if protected_endpoint() or request.blueprint == "auth":
             response.headers["Cache-Control"] = "no-store"
             response.vary.add("Cookie")
         return response

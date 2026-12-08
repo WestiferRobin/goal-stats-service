@@ -68,12 +68,13 @@ All saved scenario/prediction operations require a verified user (401 otherwise)
 Lists filter by owner before pagination; direct access to another user's or an
 ownerless record returns 404, including generation/history and PATCH. Clients cannot
 supply owner_user_id. Legacy records are retained without assignment, deletion or a
-claim endpoint. Public catalog, previews, simulations and backtests retain their
-payloads and do not require an end-user session.
+claim endpoint. Initial unfiltered catalogs remain public. Filtered/paginated reads,
+details, prediction calculations, simulations and backtests require an end-user
+session. Payloads are unchanged. See [the approved access policy](access-policy.md).
 
 Production SERVICE_API_TOKEN remains required on every unsafe request, including
-registration/login/logout and public calculations. It authenticates the gateway,
-not an owner: saved operations additionally require a user session and CSRF header.
+registration/login/logout and calculations. It authenticates the gateway,
+not a user: protected operations additionally require a session; writes require the CSRF header.
 
 ## Inputs and factual data
 
@@ -320,16 +321,16 @@ for the production prediction engine or proof of prospective accuracy.
 
 Browser clients use `/api/football/*`; Next validates a finite route/method allowlist,
 positive bounded IDs, target origin and request size before forwarding to `/api/v1/*`.
-POST/PATCH service credentials remain server-only. Catalog GETs remain public; saved-record
-GETs now require the owner session. The frontend gateway must be updated for this contract. Safe
+POST/PATCH service credentials remain server-only. Only initial unfiltered catalog
+GETs remain public; protected reads require a user session and saved-record reads
+require the owner session. The frontend gateway forwards sessions for this contract. Safe
 Problem Details, no-store responses and normalized created-record Location headers
 preserve backend semantics. Feature controllers retain mutation HTTP outcomes and
 never automatically retry uncertain creates, PATCHes or prediction appends.
 
 The backend authentication endpoints and policies are defined above. Service authorization
 is separate from end-user authentication. Frontend cookie/CSRF transport and private-state
-handling remain a coordinated integration requirement, with no frontend modifications in
-this backend change. See [implementation guide](development.md#gold-team-implementation-guide).
+handling are implemented in the companion frontend under the approved access policy. See [implementation guide](development.md#gold-team-implementation-guide).
 
 ## Errors and retired contracts
 

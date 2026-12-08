@@ -106,8 +106,11 @@ def test_one_select_per_endpoint_and_no_writes(small_catalog, import_database, p
     try:
         statements.clear()
         assert small_catalog.get(f"{BASE}/{path}").status_code == 200
-        assert len(statements) == 1
-        assert statements[0].lstrip().upper().startswith("SELECT")
+        assert len(statements) == (3 if "/" in path else 1)
+        assert all(sql.lstrip().upper().startswith("SELECT") for sql in statements)
+        if "/" in path:
+            assert "FROM user_sessions" in statements[0]
+            assert "FROM users" in statements[1]
     finally:
         event.remove(import_database.engine, "before_cursor_execute", track)
 
@@ -143,7 +146,9 @@ def test_summary_populated_and_existing_reads_unchanged(summary_client, import_d
     try:
         response = summary_client.get(f"{BASE}/teams/3/summary")
         assert response.status_code == 200
-        assert len(statements) == 2
+        assert len(statements) == 4
+        assert "FROM user_sessions" in statements[0]
+        assert "FROM users" in statements[1]
         assert all(sql.lstrip().upper().startswith("SELECT") for sql in statements)
     finally:
         event.remove(import_database.engine, "before_cursor_execute", track)
@@ -243,6 +248,9 @@ def test_summary_empty_is_labeled(summary_client, path):
     ],
 )
 def test_summary_invalid_requests_before_database(app, monkeypatch, path):
+    from services.auth import AuthService
+
+    monkeypatch.setattr(AuthService, "get_current_user", lambda self, token: {"user_id": 1})
     from infra.repositories.team import TeamRepository
 
     def forbidden(*args, **kwargs):

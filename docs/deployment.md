@@ -210,8 +210,9 @@ Do not disable TLS verification or migration guards to resolve a failed startup.
 
 Production requires `Authorization: Bearer <SERVICE_API_TOKEN>` on every method except
 GET, HEAD, and OPTIONS. Missing/incorrect credentials return 401 before domain handlers.
-Catalog reads and health endpoints stay public. Saved-record reads independently
-require a valid user session in every environment; the service token does not bypass this.
+Initial unfiltered catalog reads and health endpoints stay public. Detail/filter reads,
+calculations and saved records independently require a valid user session in every
+environment; the service token does not bypass this. See [access policy](access-policy.md).
 
 Set these **server-only** variables in the frontend deployment:
 

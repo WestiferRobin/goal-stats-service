@@ -18,7 +18,7 @@ def create_evaluation_blueprint(service: EvaluationService) -> APIBlueprint:
         __name__,
         url_prefix="/api/v1",
         abp_tags=[Tag(name="evaluation")],
-        abp_responses=errors(),
+        abp_responses={**errors(), "401": errors()["default"], "403": errors()["default"]},
     )
 
     @api.before_request

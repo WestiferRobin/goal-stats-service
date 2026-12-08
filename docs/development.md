@@ -192,7 +192,8 @@ are outside the established scope.
 
     Derive owner from server identity; scope `src/infra/repositories/scenario.py` queries before paging and enforce in services/routers. Authorize prediction operations through their scenario relationship.
 
-    Expected outcome: Guest/A/B tests prevent direct-ID and list leakage, including empty history and legacy ownerless rows. Preserve immutable input snapshots, transaction boundaries and public unsaved calculations.
+    Expected outcome: Guest/A/B tests prevent direct-ID and list leakage, including empty history and legacy ownerless rows. Preserve immutable input snapshots, transaction boundaries and authenticated unsaved calculations (see the superseding
+    [guest access policy](access-policy.md)).
 
 10. **Verify the completed work**
 
